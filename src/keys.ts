@@ -202,7 +202,14 @@ function rowKeys(e: KeyboardEvent, id: string, ta: HTMLTextAreaElement, m: Mods,
       if (ctrl) return;
       stop();
       return shift ? act.outdentSel(caret) : act.indentSel(caret);
+    case 'Delete':
     case 'Backspace':
+      // With two or more rows selected, ⌫ / Delete removes the rows, not text.
+      if (selectedIds().length > 1) {
+        stop();
+        return act.deleteRows();
+      }
+      if (e.key === 'Delete') return;
       if (cmd) {
         stop();
         return act.deleteRows();
