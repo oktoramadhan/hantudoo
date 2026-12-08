@@ -49,6 +49,7 @@ export default function App() {
   const showStatus = useApp((s) => s.settings.showStatus);
   const level = useApp((s) => s.ui.level);
   const distraction = useApp((s) => s.ui.distraction);
+  const goTo = useApp((s) => s.ui.level === 'every' && s.ui.every.picker);
   useTheme();
 
   useEffect(() => {
@@ -72,15 +73,17 @@ export default function App() {
 
   if (!loaded) return <div className="app" />;
 
-  const sidebar = layout === 'zoom' && showSidebar && !distraction;
+  // Hidden panels stay mounted so they can slide away instead of vanishing.
+  const sidebarHidden = layout !== 'zoom' || !showSidebar || distraction || goTo;
+  const statusHidden = !showStatus || distraction || goTo;
   return (
     <div id="app-root" className={`app layout-${layout}${distraction ? ' distraction' : ''}${isTauri ? ' native' : ''}`}>
       {layout === 'zoom' ? <TitleBar /> : <TabsBar />}
       <div className="body">
-        {sidebar && <Sidebar />}
+        <Sidebar hidden={sidebarHidden} />
         <main className="content">{level === 'every' ? <EveryList /> : <Outline />}</main>
       </div>
-      {showStatus && !distraction && <StatusBar />}
+      <StatusBar hidden={statusHidden} />
       <Modals />
       <ListMenu />
       <PowerCanvas />

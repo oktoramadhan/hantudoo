@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFlip } from '../lib/flip';
 import { act, rowsOf, selectedIds, useApp } from '../store';
 import { Row, Strip } from './Row';
 
@@ -26,7 +27,18 @@ function FindBar() {
  * One highlight for the cursor row that glides to the new row, instead of each
  * row switching its own background on and off.
  */
-function CursorGlide({ cursor, version, selecting }: { cursor: string | null; version: unknown; selecting: boolean }) {
+function CursorGlide({
+  cursor,
+  version,
+  selecting,
+  follow,
+}: {
+  cursor: string | null;
+  version: unknown;
+  selecting: boolean;
+  /** Changes when the whole view eases into a new shape; the highlight then tracks its row every frame. */
+  follow: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
 
@@ -58,12 +70,57 @@ function CursorGlide({ cursor, version, selecting }: { cursor: string | null; ve
     return () => ro.disconnect();
   }, [cursor, version]);
 
+  const firstFollow = useRef(true);
+  useEffect(() => {
+    if (firstFollow.current) {
+      firstFollow.current = false;
+      return;
+    }
+    const hl = ref.current;
+    const parent = hl?.parentElement;
+    if (!hl || !parent) return;
+    const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
+    const end = performance.now() + 360 * Math.max(m, 0.1);
+    let raf = 0;
+    hl.classList.add('no-anim');
+    const tick = () => {
+      const row = cursor ? parent.querySelector<HTMLElement>(`.row[data-row="${cursor}"]`) : null;
+      if (row) {
+        hl.style.transform = `translate3d(${row.offsetLeft}px, ${row.offsetTop}px, 0)`;
+        hl.style.width = `${row.offsetWidth}px`;
+        hl.style.height = `${row.offsetHeight}px`;
+      }
+      if (performance.now() < end) raf = requestAnimationFrame(tick);
+      else hl.classList.remove('no-anim');
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      hl.classList.remove('no-anim');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follow]);
+
   return <div ref={ref} className={`cursor-glide${selecting ? ' is-selecting' : ''}`} aria-hidden />;
 }
 
 export function Outline() {
+  const ui = useApp((s) => s.ui);
+  return (
+    <div className="outline-scroll">
+      {/* A new list or zoom level is a fresh view: it fades in instead of rows sliding. */}
+      <OutlineBody key={`${ui.listId}:${ui.level}:${ui.frameId ?? ''}`} />
+    </div>
+  );
+}
+
+function OutlineBody() {
   const doc = useApp((s) => s.doc);
   const ui = useApp((s) => s.ui);
+  const scale = useApp((s) => s.settings.fontScale);
+  const density = useApp((s) => s.settings.density);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(
     () => rowsOf(doc, ui),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,14 +129,17 @@ export function Outline() {
   const selected = useMemo(() => new Set(selectedIds(doc, ui)), [doc, ui.anchor, ui.head, rows]);
   const filtered = ui.filter !== 'all' || ui.tag || (ui.findOpen && ui.find);
   const list = doc.lists[ui.listId];
+  useFlip(bodyRef, ghostRef, rows, `${scale}:${density}`);
 
   return (
-    <div className="outline-scroll">
-      <div
-        key={`${ui.listId}:${ui.level}:${ui.frameId ?? ''}`}
-        className={`outline level-${ui.level} zoom-${ui.zoomDir}`}
-      >
-        <CursorGlide cursor={ui.cursor} version={rows} selecting={selected.size > 0} />
+    <div ref={bodyRef} className={`outline level-${ui.level} zoom-${ui.zoomDir}`}>
+        <div ref={ghostRef} className="flip-layer" aria-hidden />
+        <CursorGlide
+          cursor={ui.cursor}
+          version={rows}
+          selecting={selected.size > 0}
+          follow={`${ui.distraction}:${scale}:${density}`}
+        />
         {ui.findOpen && <FindBar />}
         {(ui.filter !== 'all' || ui.tag) && (
           <div className="filter-note">
@@ -103,7 +163,6 @@ export function Outline() {
           ),
         )}
         <div className="outline-tail" onClick={() => act.refocus()} />
-      </div>
     </div>
   );
 }

@@ -222,55 +222,6 @@ function KeysModal() {
   );
 }
 
-function PickerModal() {
-  const doc = useApp((s) => s.doc);
-  const [q, setQ] = useState('');
-  const [i, setI] = useState(0);
-  const matches = useMemo(
-    () => doc.listOrder.filter((id) => doc.lists[id].name.toLowerCase().includes(q.trim().toLowerCase())),
-    [doc, q],
-  );
-  const pick = (id?: string) => {
-    if (!id) return;
-    act.closeModal();
-    act.switchList(id);
-  };
-  return (
-    <Modal title="Go to a list">
-      <input
-        className="picker-input"
-        autoFocus
-        value={q}
-        placeholder="List name"
-        onChange={(e) => {
-          setQ(e.target.value);
-          setI(0);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setI((v) => Math.min(matches.length - 1, v + 1));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setI((v) => Math.max(0, v - 1));
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            pick(matches[i]);
-          }
-        }}
-      />
-      <div className="picker-list">
-        {matches.map((id, n) => (
-          <button key={id} className={n === i ? 'is-on' : ''} onMouseEnter={() => setI(n)} onClick={() => pick(id)}>
-            {doc.lists[id].name}
-          </button>
-        ))}
-        {!matches.length && <p className="modal-note">No list by that name.</p>}
-      </div>
-    </Modal>
-  );
-}
-
 const MAX_RESULTS = 60;
 
 /** ⇧⌘F: search task text across every list; ↩ opens the list at that task. */
@@ -447,7 +398,6 @@ export function Modals() {
   const modal = useApp((s) => s.ui.modal);
   if (modal === 'settings') return <SettingsModal />;
   if (modal === 'keys') return <KeysModal />;
-  if (modal === 'picker') return <PickerModal />;
   if (modal === 'about') return <AboutModal />;
   if (modal === 'findAll') return <FindAllModal />;
   if (modal === 'listName') return <ListNameModal />;

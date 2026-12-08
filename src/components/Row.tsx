@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 import { childProgress, descendants } from '../model/doc';
 import type { Row as RowT } from '../model/rows';
 import { celebrate } from '../keys';
@@ -53,6 +53,20 @@ export const Row = memo(function Row({ row, selected }: Props) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const applied = useRef(-1);
+  const checkRef = useRef<HTMLButtonElement>(null);
+  const lastStatus = useRef(task?.status);
+
+  // Done / canceled: the circle pops instead of just switching.
+  useEffect(() => {
+    if (!task || lastStatus.current === task.status) return;
+    lastStatus.current = task.status;
+    const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
+    if (!m) return;
+    checkRef.current?.querySelector('svg')?.animate(
+      [{ transform: 'scale(0.6)', opacity: 0.4 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }],
+      { duration: 260 * m, easing: 'cubic-bezier(0.22, 0.9, 0.25, 1)' },
+    );
+  }, [task?.status]);
   const programmatic = useRef(false);
 
   // Programmatic focus: whenever the app moves the cursor here, take focus and place the caret.
@@ -114,7 +128,7 @@ export const Row = memo(function Row({ row, selected }: Props) {
     .join(' ');
 
   return (
-    <div className={cls} style={{ '--depth': depth } as React.CSSProperties} data-row={id}>
+    <div className={cls} style={{ '--depth': depth } as React.CSSProperties} data-row={id} data-flip={id}>
       {Array.from({ length: depth }, (_, i) => (
         <span key={i} className="guide" style={{ '--i': i } as React.CSSProperties} />
       ))}
@@ -128,7 +142,7 @@ export const Row = memo(function Row({ row, selected }: Props) {
       >
         <Chevron open={!task.folded} />
       </button>
-      <button className="check" tabIndex={-1} data-check={id} aria-label="Toggle done" onMouseDown={toggle}>
+      <button ref={checkRef} className="check" tabIndex={-1} data-check={id} aria-label="Toggle done" onMouseDown={toggle}>
         <Check status={task.status} />
       </button>
       <div className="editor">
@@ -168,6 +182,7 @@ export function Strip({ id, depth, active, onPick }: { id: string; depth: number
   return (
     <div
       className={`strip-row${active ? ' is-active' : ''}`}
+      data-flip={id}
       style={{ '--depth': depth } as React.CSSProperties}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onPick}

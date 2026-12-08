@@ -27,7 +27,7 @@ const FILTERS: Record<string, Filter> = {
   filter_canceled: 'canceled',
 };
 
-function openModal(m: 'settings' | 'keys' | 'about' | 'picker' | 'findAll') {
+function openModal(m: 'settings' | 'keys' | 'about' | 'findAll') {
   if (get().ui.modal !== m) act.toggleModal(m);
 }
 
@@ -124,7 +124,7 @@ export async function runMenu(id: string) {
     case 'list_next':
       return act.cycleList(1);
     case 'go_to_list':
-      return openModal('picker');
+      return act.goToList();
 
     // help
     case 'shortcuts':

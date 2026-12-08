@@ -86,6 +86,9 @@ kbd {
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  color: var(--ink);
+  /* Theme and palette changes fade instead of snapping. */
+  transition: background-color calc(260ms * var(--motion)), color calc(260ms * var(--motion));
 }
 .body { flex: 1; display: flex; min-height: 0; }
 .content { flex: 1; min-width: 0; display: flex; }
@@ -93,6 +96,8 @@ kbd {
 
 /* ───────────── title bar (zoom layout) ───────────── */
 
+@keyframes header-in { from { opacity: 0; transform: translateY(-4px); } }
+.titlebar, .tabsbar { animation: calc(220ms * var(--motion)) ease-out both header-in; }
 .titlebar {
   position: relative;
   height: 38px;
@@ -133,10 +138,16 @@ kbd {
   width: var(--sidebar-w);
   flex: none;
   margin: -38px 0 0;
-  padding: 0 5px 16px;
   background: var(--panel);
-  overflow-y: auto;
+  overflow: hidden;
+  transition:
+    width calc(240ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
+    opacity calc(200ms * var(--motion)),
+    background-color calc(260ms * var(--motion));
 }
+/* Fixed width inside, so the content slides away with the edge instead of squeezing. */
+.sidebar-inner { width: var(--sidebar-w); height: 100%; overflow-y: auto; padding: 0 5px 16px; }
+.sidebar.is-hidden { width: 0; opacity: 0; }
 .sidebar-drag { height: 40px; flex: none; }
 .sidebar h3 {
   font-family: var(--serif);
@@ -224,10 +235,18 @@ kbd {
 
 .outline-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
 .outline {
+  max-width: 100%;
+  margin: 0 auto;
   padding: 0 8px 30vh 10px;
   font-size: calc(16.5px * var(--scale));
   animation: calc(220ms * var(--motion)) ease-out both zoom-enter;
+  /* Text size, and centering for distraction-free mode, ease into place. */
+  transition:
+    font-size calc(220ms * var(--motion)) ease,
+    max-width calc(300ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
+    padding calc(300ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1);
 }
+.flip-layer { position: absolute; inset: 0; pointer-events: none; }
 .outline.zoom-out { animation-name: zoom-exit; }
 @keyframes zoom-enter { from { opacity: 0; transform: scale(0.985) translateY(4px); } }
 @keyframes zoom-exit { from { opacity: 0; transform: scale(1.015); } }
@@ -240,8 +259,13 @@ kbd {
   padding: var(--row-pad) 0 var(--row-pad) calc(var(--pad) + var(--depth) * var(--indent) * var(--scale));
   line-height: 1.55;
   border-radius: 8px;
-  transition: background-color calc(120ms * var(--motion));
+  /* Compact rows and indent depth ease instead of jumping. */
+  transition:
+    background-color calc(120ms * var(--motion)),
+    padding calc(200ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1);
 }
+.mirror { transition: color calc(200ms * var(--motion)); }
+.fold svg { transition: transform calc(180ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1); }
 /* The cursor highlight is one element that glides between rows (see CursorGlide). */
 .outline { position: relative; }
 .cursor-glide {
@@ -410,7 +434,7 @@ kbd {
 
 /* ───────────── every list ───────────── */
 
-.every { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 4px 18px 0 24px; animation: calc(220ms * var(--motion)) ease-out both zoom-exit; }
+.every { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 4px 18px 0 14px; animation: calc(240ms * var(--motion)) ease-out both zoom-exit; }
 .every-find {
   border: 0;
   outline: 0;
@@ -421,15 +445,24 @@ kbd {
   caret-color: var(--accent);
 }
 .every-find::placeholder { color: var(--dim); }
-.every-columns { flex: 1; display: flex; gap: 30px; overflow: auto; padding-bottom: 40px; align-items: flex-start; }
-.every-col { width: 200px; flex: none; --pad: 10px; }
-.every-col .strip-row { --strip-base: 0px; padding-left: calc(var(--pad) + var(--depth) * 12px * var(--scale)); }
+.every-columns { flex: 1; display: flex; gap: 24px; overflow: auto; padding: 10px 0 40px 36px; align-items: flex-start; }
+.every-col { flex: 1 1 0; min-width: 210px; max-width: 290px; --pad: 12px; }
+.every-col .strip-row {
+  --strip-base: 0px;
+  height: calc(12.5px * var(--scale));
+  padding-left: calc(var(--pad) + var(--depth) * 11px * var(--scale));
+  border-radius: 4px;
+  transition: background-color calc(140ms * var(--motion));
+}
+.every-col .strip { height: calc(6px * var(--scale)); border-radius: 3px; }
+.every-col .strip-row.is-active::before { left: 0; }
+.every-col h2 { animation: calc(260ms * var(--motion)) ease-out both header-in; }
 .every-col h2 {
   font-family: var(--serif);
   font-size: 23px;
   font-weight: 600;
   color: var(--dim);
-  margin: 0 0 18px var(--pad);
+  margin: 0 0 24px var(--pad);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -447,6 +480,10 @@ kbd {
   align-items: center;
   gap: 16px;
   height: 40px;
+  transition:
+    height calc(220ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
+    opacity calc(180ms * var(--motion)),
+    border-color calc(220ms * var(--motion));
   margin: 0 5px;
   padding: 0 8px;
   border-bottom: 1.5px solid var(--statusline);
@@ -455,6 +492,7 @@ kbd {
   white-space: nowrap;
   overflow: hidden;
 }
+.statusbar.is-hidden { height: 0; opacity: 0; border-bottom-color: transparent; }
 .hints { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 16px; height: 24px; overflow: hidden; }
 .hints .hint { height: 24px; }
 .statusbar .spacer { display: none; }

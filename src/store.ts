@@ -23,7 +23,7 @@ import { loadDoc, saveDoc } from './lib/platform';
 
 export const END = 1_000_000_000;
 
-export type Modal = null | 'settings' | 'keys' | 'picker' | 'about' | 'findAll' | 'listName';
+export type Modal = null | 'settings' | 'keys' | 'about' | 'findAll' | 'listName';
 export type PaletteId = 'folio' | 'warm' | 'ink' | 'olive' | 'graphite';
 
 export interface Settings {
@@ -74,7 +74,8 @@ export interface UI {
   find: string;
   distraction: boolean;
   modal: Modal;
-  every: { list: number; task: number; query: string; from: Level };
+  /** The every-list map. `picker` is Go to List (⌘P): full window, back to where you were. */
+  every: { list: number; task: number; query: string; from: Level; picker: boolean };
   /** The list the name window renames; null while it creates a new list. */
   renaming: string | null;
   /** The right-click menu for a list, at a point in the window. */
@@ -116,7 +117,7 @@ const initialUI: UI = {
   find: '',
   distraction: false,
   modal: null,
-  every: { list: 0, task: 0, query: '', from: 'outline' },
+  every: { list: 0, task: 0, query: '', from: 'outline', picker: false },
   renaming: null,
   listMenu: null,
   lastCursor: {},
@@ -630,7 +631,7 @@ export const act = {
         }
       } else if (ui.level === 'outline') {
         const lists = everyLists(doc, '');
-        ui.every = { list: Math.max(0, lists.indexOf(ui.listId)), task: 0, query: '', from: 'outline' };
+        ui.every = { list: Math.max(0, lists.indexOf(ui.listId)), task: 0, query: '', from: 'outline', picker: false };
         ui.level = 'every';
         return;
       } else return;
@@ -682,6 +683,20 @@ export const act = {
     if (!listId) return;
     const id = mapRows(doc, listId)[ui.every.task]?.id ?? ui.lastCursor[listId] ?? null;
     goTo(listId, id);
+  },
+  /** ⌘P: the list map over the whole window, on the current list and task. */
+  goToList() {
+    const { ui } = get();
+    if (ui.level === 'every') return act.everyBack();
+    setUI((u, doc) => {
+      const lists = everyLists(doc, '');
+      const list = Math.max(0, lists.indexOf(u.listId));
+      const task = Math.max(0, mapRows(doc, u.listId).findIndex((r) => r.id === u.cursor));
+      u.every = { list, task, query: '', from: u.level, picker: true };
+      u.level = 'every';
+      u.anchor = u.head = null;
+      u.zoomDir = 'out';
+    });
   },
   everyBack() {
     setUI((ui) => {

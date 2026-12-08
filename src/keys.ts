@@ -97,7 +97,7 @@ export function handleKeyDown(e: KeyboardEvent) {
     };
     if (lower === 'k' && !shift) return g(() => act.toggleModal('keys'));
     if (key === ',') return g(() => act.toggleModal('settings'));
-    if (lower === 'p' && !shift) return g(() => act.toggleModal('picker'));
+    if (lower === 'p' && !shift) return g(() => act.goToList());
     if (lower === 'n' && !shift) return g(() => act.newList());
     if (lower === 'o' && !shift) return g(() => void importList());
     if (lower === 'e' && shift) return g(() => void exportList());

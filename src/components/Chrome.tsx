@@ -93,7 +93,7 @@ function ListItem({ id, count, active }: { id: string; count: number; active: bo
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ hidden }: { hidden: boolean }) {
   const doc = useApp((s) => s.doc);
   const listId = useApp((s) => s.ui.listId);
   const filter = useApp((s) => s.ui.filter);
@@ -103,7 +103,8 @@ export function Sidebar() {
   const cur = stats[listId] ?? { all: 0, open: 0, done: 0, canceled: 0 };
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${hidden ? ' is-hidden' : ''}`} aria-hidden={hidden} inert={hidden}>
+      <div className="sidebar-inner">
       {/* The strip behind the window buttons still drags the window. */}
       <div className="sidebar-drag" data-tauri-drag-region />
       <h3>Lists</h3>
@@ -121,6 +122,7 @@ export function Sidebar() {
       {tags.map(([t, n]) => (
         <SideItem key={t} label={t} count={n} active={tag === t} onClick={() => act.setTag(t)} />
       ))}
+      </div>
     </aside>
   );
 }
@@ -243,13 +245,13 @@ const HINTS: Record<string, [string, string][]> = {
   ],
 };
 
-export function StatusBar() {
+export function StatusBar({ hidden }: { hidden: boolean }) {
   const level = useApp((s) => s.ui.level);
   const doc = useApp((s) => s.doc);
   const listId = useApp((s) => s.ui.listId);
   const st = useMemo(() => listStats(doc, listId), [doc, listId]);
   return (
-    <footer className="statusbar">
+    <footer className={`statusbar${hidden ? ' is-hidden' : ''}`} aria-hidden={hidden} inert={hidden}>
       <div className="hints">
         {HINTS[level].map(([k, label]) => (
           <span key={k + label} className="hint">
