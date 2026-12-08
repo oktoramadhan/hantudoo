@@ -6,7 +6,7 @@ import { act, type PaletteId, type Settings, useApp } from '../store';
 import { Kbd } from './Chrome';
 
 export const PALETTES: { id: PaletteId; name: string; light: string; dark: string; accent: string }[] = [
-  { id: 'folio', name: 'Folio', light: '#f5f4f1', dark: '#1b1b20', accent: '#5b45d6' },
+  { id: 'folio', name: 'Folio', light: '#f6f5f2', dark: '#18191c', accent: '#5b45d6' },
   { id: 'warm', name: 'Warm Paper', light: '#f7f1e6', dark: '#1d1914', accent: '#d9622b' },
   { id: 'ink', name: 'Fountain Ink', light: '#f3f5fa', dark: '#14161d', accent: '#3f5bd8' },
   { id: 'olive', name: 'Olive', light: '#f3f3ec', dark: '#191a14', accent: '#6d8a2c' },

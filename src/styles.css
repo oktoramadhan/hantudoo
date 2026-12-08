@@ -1,8 +1,8 @@
 /* ───────────── palettes ───────────── */
 
 :root,
-[data-palette='folio'][data-mode='light'] { --bg: #f5f4f1; --panel: #ebeae6; --ink: #2a2930; --accent: #5b45d6; }
-[data-palette='folio'][data-mode='dark'] { --bg: #1b1b20; --panel: #222228; --ink: #e8e7ec; --accent: #a092f7; }
+[data-palette='folio'][data-mode='light'] { --bg: #f6f5f2; --panel: #ebeae6; --ink: #2a2930; --accent: #5b45d6; }
+[data-palette='folio'][data-mode='dark'] { --bg: #18191c; --panel: #202125; --ink: #e8e7ec; --accent: #a092f7; }
 [data-palette='warm'][data-mode='light'] { --bg: #f7f1e6; --panel: #eee6d6; --ink: #2e2820; --accent: #d25a22; }
 [data-palette='warm'][data-mode='dark'] { --bg: #1d1914; --panel: #25201a; --ink: #ece3d4; --accent: #f0814a; }
 [data-palette='ink'][data-mode='light'] { --bg: #f3f5fa; --panel: #e7eaf2; --ink: #212738; --accent: #3a56d4; }
