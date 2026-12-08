@@ -1,6 +1,35 @@
+# Dependencies and build output
 node_modules
 dist
 src-tauri/target
 src-tauri/gen
-.DS_Store
+*.tsbuildinfo
+
+# Release files are uploaded to GitHub Releases, not committed
 release/
+
+# Secrets — never commit these.
+# The update signing key lives in ~/.tauri/, outside the project; these patterns
+# catch a copy that ends up in here by accident.
+*.key
+*.key.pub
+*.pem
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.keystore
+.tauri/
+.env
+.env.*
+!.env.example
+*secret*
+*credentials*
+
+# Local editor and machine settings
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/settings.local.json
+*.log
