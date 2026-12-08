@@ -34,46 +34,93 @@ if (!existsSync(keyPath)) {
   process.exit(1);
 }
 
-const notes = process.argv[2] ?? `Hantudoo ${version}`;
-console.log(`Building Hantudoo ${version}…`);
-execSync('npm run tauri build', {
-  cwd: root,
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    // Skips the Finder (AppleScript) styling of the .dmg window, which needs
-    // automation permission; the .dmg is otherwise the same.
-    CI: 'true',
-    TAURI_SIGNING_PRIVATE_KEY: readFileSync(keyPath, 'utf8'),
-    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '',
-  },
-});
-
+const args = process.argv.slice(2);
+const dmgOnly = args.includes('--dmg-only');
+const notes = args.find((a) => !a.startsWith('--')) ?? `Hantudoo ${version}`;
+const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
 const bundle = join(root, 'src-tauri/target/release/bundle');
+const app = join(bundle, 'macos', 'Hantudoo.app');
 const out = join(root, 'release', `v${version}`);
-rmSync(out, { recursive: true, force: true });
+const archive = 'Hantudoo.app.tar.gz';
+const dmgName = `Hantudoo_${version}_${arch}.dmg`;
+
+if (!dmgOnly) {
+  console.log(`Building Hantudoo ${version}…`);
+  // Only the .app (plus the signed update archive); the .dmg is made below.
+  execSync('npm run tauri build -- --bundles app', {
+    cwd: root,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      TAURI_SIGNING_PRIVATE_KEY: readFileSync(keyPath, 'utf8'),
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '',
+    },
+  });
+  rmSync(out, { recursive: true, force: true });
+}
 mkdirSync(out, { recursive: true });
 
-const archive = 'Hantudoo.app.tar.gz';
-copyFileSync(join(bundle, 'macos', archive), join(out, archive));
-const signature = readFileSync(join(bundle, 'macos', `${archive}.sig`), 'utf8').trim();
-const dmg = readdirSync(join(bundle, 'dmg')).find((f) => f.endsWith('.dmg') && f.includes(version));
-if (dmg) copyFileSync(join(bundle, 'dmg', dmg), join(out, dmg));
+// ── The disk image: a guided window (background, arrow, first-launch help) made
+//    with dmgbuild, which needs no Finder automation. Set up once in .venv-release.
+const venv = join(root, '.venv-release');
+const dmgbuild = join(venv, 'bin', 'dmgbuild');
+if (!existsSync(dmgbuild)) {
+  console.log('Setting up dmgbuild (first time only)…');
+  execSync(`python3 -m venv "${venv}"`, { stdio: 'inherit' });
+  execSync(`"${join(venv, 'bin', 'pip')}" install -q --disable-pip-version-check dmgbuild`, { stdio: 'inherit' });
+}
+console.log('Making the disk image…');
+rmSync(join(out, dmgName), { force: true });
+execSync(`"${dmgbuild}" -s scripts/dmg/settings.py -D app="${app}" -D root="${root}" "Hantudoo" "${join(out, dmgName)}"`, {
+  cwd: root,
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
 
-const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
-const latest = {
-  version,
-  notes,
-  pub_date: new Date().toISOString(),
-  platforms: {
-    [`darwin-${arch}`]: {
-      signature,
-      url: `https://github.com/${REPO}/releases/download/v${version}/${archive}`,
+if (!dmgOnly) {
+  copyFileSync(join(bundle, 'macos', archive), join(out, archive));
+  const signature = readFileSync(join(bundle, 'macos', `${archive}.sig`), 'utf8').trim();
+  const latest = {
+    version,
+    notes,
+    pub_date: new Date().toISOString(),
+    platforms: {
+      [`darwin-${arch}`]: {
+        signature,
+        url: `https://github.com/${REPO}/releases/download/v${version}/${archive}`,
+      },
     },
-  },
-};
-writeFileSync(join(out, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
+  };
+  writeFileSync(join(out, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
+}
+
+// ── Text for the GitHub release page (copy it into the description box; don't upload it).
+writeFileSync(
+  join(out, 'release-notes.md'),
+  `${notes}
+
+## Install
+
+**Easiest — one line in Terminal** (no security prompt):
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | bash
+\`\`\`
+
+**Or download** \`${dmgName}\` below, open it, and drag Hantudoo into Applications.
+The first time you open it, macOS may say it can't verify Hantudoo: click **Done**,
+then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+You only do this once.
+
+Already using Hantudoo? It updates itself: **Settings › Check for updates**.
+
+Requires a Mac with Apple Silicon (M1 or later).
+`,
+);
 
 console.log(`\nReady in release/v${version}/:`);
 for (const f of readdirSync(out)) console.log(`  ${f}`);
-console.log(`\nUpload all of them to a GitHub release tagged v${version} on ${REPO}.`);
+console.log(
+  dmgOnly
+    ? `\nReplace the .dmg on the v${version} GitHub release with the new one.`
+    : `\nUpload the .dmg, ${archive} and latest.json to a GitHub release tagged v${version} on ${REPO},\nand paste release-notes.md into its description.`,
+);

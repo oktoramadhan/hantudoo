@@ -2,7 +2,30 @@
 
 A keyboard-first outliner for tasks. A macOS desktop app built with Tauri 2 + React.
 
-## Run
+## Install
+
+Requires a Mac with Apple Silicon (M1 or later).
+
+**Easiest: one line in Terminal.** Open Terminal (⌘ Space, type "Terminal"), paste this, press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oktoramadhan/hantudoo/main/install.sh | bash
+```
+
+It downloads the latest version into Applications and opens it, with no security prompt.
+Run the same line again any time to reinstall. Your lists are kept.
+
+**Or download the app.** Get the `.dmg` from the
+[latest release](https://github.com/oktoramadhan/hantudoo/releases/latest), open it, and drag
+Hantudoo into Applications. The first time you open it, macOS may say it can't verify Hantudoo:
+
+1. Click **Done**.
+2. Open **System Settings › Privacy & Security**.
+3. Scroll down and click **Open Anyway** next to "Hantudoo was blocked", then **Open**.
+
+You only do this once. After that, Hantudoo updates itself: **Settings › Check for updates**.
+
+## Develop
 
 ```bash
 npm install
@@ -43,7 +66,12 @@ To ship a new version:
 
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
 2. `npm run release -- "What changed"` — builds and fills `release/v<version>/`.
-3. Commit, push, and create a GitHub release tagged `v<version>` with every file from
-   `release/v<version>/` attached (`latest.json`, `Hantudoo.app.tar.gz`, the `.dmg`).
+3. Commit, push, and create a GitHub release tagged `v<version>`: attach the `.dmg`,
+   `Hantudoo.app.tar.gz` and `latest.json` from `release/v<version>/`, and paste
+   `release-notes.md` into the description.
+
+The `.dmg` window (background, arrow, first-launch help) is drawn by
+`scripts/dmg/make_background.py` and laid out by `scripts/dmg/settings.py`.
+`npm run release:dmg` rebuilds just the `.dmg` from the last build.
 
 Installed apps see the update as soon as the release is published.

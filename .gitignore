@@ -33,3 +33,6 @@ release/
 .idea/
 .claude/settings.local.json
 *.log
+
+# Python tools for building the .dmg
+.venv-release/
