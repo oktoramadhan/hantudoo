@@ -24,8 +24,8 @@ export async function importList() {
   if (file) act.importTodo(file.name, file.text);
 }
 
-export async function exportList() {
-  const out = act.exportCurrent();
+export async function exportList(id?: string) {
+  const out = act.exportList(id);
   if (out) await saveTextFile(out.name, out.contents);
 }
 
@@ -57,6 +57,13 @@ export function handleKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     e.stopPropagation();
   };
+
+  // The list right-click menu takes the keyboard while open; Esc closes it.
+  if (ui.listMenu) {
+    stop();
+    if (key === 'Escape') act.closeListMenu();
+    return;
+  }
 
   // ⌘A in a plain text field selects its text. Handling it here keeps the menu's
   // "Select All Rows" (also ⌘A) from running instead.

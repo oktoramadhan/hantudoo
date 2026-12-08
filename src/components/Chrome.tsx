@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { allStats, listStats, listTags } from '../model/doc';
 import type { Filter } from '../model/types';
 import { isTauri } from '../lib/platform';
@@ -20,22 +20,11 @@ function GearButton() {
   );
 }
 
-function RenameInput({ id, name }: { id: string; name: string }) {
-  return (
-    <input
-      className="rename"
-      data-role="rename"
-      autoFocus
-      defaultValue={name}
-      onFocus={(e) => e.target.select()}
-      onBlur={(e) => act.renameList(id, e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') act.renameList(id, e.currentTarget.value);
-        if (e.key === 'Escape') act.startRename(null);
-      }}
-    />
-  );
-}
+/** Right-click on a list (sidebar or tab) opens its menu at the pointer. */
+const listContextMenu = (id: string) => (e: React.MouseEvent) => {
+  e.preventDefault();
+  act.openListMenu(id, e.clientX, e.clientY);
+};
 
 export function TitleBar() {
   const name = useApp((s) => s.doc.lists[s.ui.listId]?.name ?? '');
@@ -65,14 +54,14 @@ function SideItem({
   active,
   onClick,
   onDoubleClick,
-  extra,
+  onContextMenu,
 }: {
   label: React.ReactNode;
   count?: number;
   active?: boolean;
   onClick: () => void;
   onDoubleClick?: () => void;
-  extra?: React.ReactNode;
+  onContextMenu?: (e: React.MouseEvent) => void;
 }) {
   return (
     <div
@@ -80,10 +69,10 @@ function SideItem({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
       role="button"
     >
       <span className="side-label">{label}</span>
-      {extra}
       {count !== undefined && <span className="count">{count}</span>}
     </div>
   );
@@ -91,45 +80,15 @@ function SideItem({
 
 function ListItem({ id, count, active }: { id: string; count: number; active: boolean }) {
   const name = useApp((s) => s.doc.lists[id].name);
-  const renaming = useApp((s) => s.ui.renaming === id);
-  const [confirm, setConfirm] = useState(false);
-  if (renaming)
-    return (
-      <div className="side-item is-active">
-        <RenameInput id={id} name={name} />
-      </div>
-    );
-  if (confirm)
-    return (
-      <div className="side-item confirm">
-        <span>Delete “{name}”?</span>
-        <button className="ghost-btn danger" onClick={() => act.deleteList(id)}>
-          Delete
-        </button>
-        <button className="ghost-btn" onClick={() => setConfirm(false)}>
-          Keep
-        </button>
-      </div>
-    );
+  const menuOpen = useApp((s) => s.ui.listMenu?.id === id);
   return (
     <SideItem
       label={name}
       count={count}
-      active={active}
+      active={active || menuOpen}
       onClick={() => act.switchList(id)}
       onDoubleClick={() => act.startRename(id)}
-      extra={
-        <button
-          className="side-x"
-          aria-label={`Delete ${name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirm(true);
-          }}
-        >
-          ×
-        </button>
-      }
+      onContextMenu={listContextMenu(id)}
     />
   );
 }
@@ -169,7 +128,7 @@ export function TabsBar() {
   const listId = useApp((s) => s.ui.listId);
   const filter = useApp((s) => s.ui.filter);
   const tag = useApp((s) => s.ui.tag);
-  const renaming = useApp((s) => s.ui.renaming);
+  const menuFor = useApp((s) => s.ui.listMenu?.id);
   const distraction = useApp((s) => s.ui.distraction);
   const stats = useMemo(() => allStats(doc), [doc]);
   const tags = useMemo(() => listTags(doc, listId), [doc, listId]);
@@ -187,24 +146,19 @@ export function TabsBar() {
         </span>
         {!distraction && (
           <nav className="tabs">
-            {doc.listOrder.map((id) =>
-              renaming === id ? (
-                <span key={id} className="tab is-active">
-                  <RenameInput id={id} name={doc.lists[id].name} />
-                </span>
-              ) : (
-                <button
-                  key={id}
-                  className={`tab${id === listId ? ' is-active' : ''}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => act.switchList(id)}
-                  onDoubleClick={() => act.startRename(id)}
-                >
-                  {doc.lists[id].name}
-                  <span className="count">{stats[id].open}</span>
-                </button>
-              ),
-            )}
+            {doc.listOrder.map((id) => (
+              <button
+                key={id}
+                className={`tab${id === listId ? ' is-active' : ''}${menuFor === id ? ' is-menu' : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => act.switchList(id)}
+                onDoubleClick={() => act.startRename(id)}
+                onContextMenu={listContextMenu(id)}
+              >
+                {doc.lists[id].name}
+                <span className="count">{stats[id].open}</span>
+              </button>
+            ))}
           </nav>
         )}
         {!distraction && (

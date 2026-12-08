@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Sidebar, StatusBar, TabsBar, TitleBar } from './components/Chrome';
 import { EveryList } from './components/EveryList';
-import { Modals } from './components/Modals';
+import { ListMenu, Modals } from './components/Modals';
 import { Outline } from './components/Outline';
 import { handleCopy, handleCut, handleKeyDown, handlePaste } from './keys';
 import { listenToMenu } from './menu';
@@ -82,6 +82,7 @@ export default function App() {
       </div>
       {showStatus && !distraction && <StatusBar />}
       <Modals />
+      <ListMenu />
       <PowerCanvas />
     </div>
   );

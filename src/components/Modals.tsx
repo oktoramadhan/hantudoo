@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dataLocation } from '../lib/platform';
 import { exportList, importList } from '../keys';
+import { confirmDelete } from '../menu';
 import { act, type PaletteId, type Settings, useApp } from '../store';
 import { Kbd } from './Chrome';
 
@@ -338,6 +339,88 @@ function FindAllModal() {
   );
 }
 
+/** The window that names a new list, or renames one. */
+function ListNameModal() {
+  const renaming = useApp((s) => s.ui.renaming);
+  const current = useApp((s) => (s.ui.renaming ? (s.doc.lists[s.ui.renaming]?.name ?? '') : ''));
+  const [name, setName] = useState(current);
+  const ok = name.trim().length > 0;
+  const submit = () => {
+    if (!ok) return;
+    if (renaming) act.renameList(renaming, name);
+    else act.createList(name);
+  };
+  return (
+    <Modal title={renaming ? 'Rename list' : 'New list'}>
+      <input
+        className="name-input"
+        autoFocus
+        value={name}
+        placeholder="Name"
+        spellCheck={false}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submit();
+          }
+        }}
+      />
+      <footer className="modal-foot">
+        <button className="btn" onClick={() => act.closeModal()}>
+          Cancel
+        </button>
+        <button className="btn primary" disabled={!ok} onClick={submit}>
+          {renaming ? 'Rename' : 'Create'}
+        </button>
+      </footer>
+    </Modal>
+  );
+}
+
+/** Right-click menu for a list: rename, export, delete. */
+export function ListMenu() {
+  const menu = useApp((s) => s.ui.listMenu);
+  const name = useApp((s) => (s.ui.listMenu ? (s.doc.lists[s.ui.listMenu.id]?.name ?? '') : ''));
+  if (!menu) return null;
+  const run = (fn: () => void) => () => {
+    act.closeListMenu();
+    fn();
+  };
+  // Keep the menu inside the window.
+  const x = Math.min(menu.x, window.innerWidth - 240);
+  const y = Math.min(menu.y, window.innerHeight - 150);
+  return (
+    <div
+      className="menu-layer"
+      onMouseDown={(e) => e.target === e.currentTarget && act.closeListMenu()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        act.closeListMenu();
+      }}
+    >
+      <div className="context-menu" role="menu" style={{ left: x, top: y }}>
+        <button role="menuitem" onClick={run(() => act.startRename(menu.id))}>
+          Rename list…
+        </button>
+        <button role="menuitem" onClick={run(() => void exportList(menu.id))}>
+          Export list…
+        </button>
+        <hr />
+        <button
+          role="menuitem"
+          onClick={run(async () => {
+            if (await confirmDelete(name)) act.deleteList(menu.id);
+          })}
+        >
+          Delete list
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AboutModal() {
   const [where, setWhere] = useState('');
   useEffect(() => void dataLocation().then(setWhere), []);
@@ -367,5 +450,6 @@ export function Modals() {
   if (modal === 'picker') return <PickerModal />;
   if (modal === 'about') return <AboutModal />;
   if (modal === 'findAll') return <FindAllModal />;
+  if (modal === 'listName') return <ListNameModal />;
   return null;
 }

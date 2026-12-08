@@ -38,6 +38,11 @@ export const Row = memo(function Row({ row, selected }: Props) {
   const isCursor = useApp((s) => s.ui.cursor === id);
   const tick = useApp((s) => (s.ui.cursor === id ? s.ui.focusTick : -1));
   const modalOpen = useApp((s) => s.ui.modal !== null);
+  // A list with one empty task invites you to start typing.
+  const firstTask = useApp((s) => {
+    const t = s.doc.tasks[id];
+    return !!t && !t.text && !t.parent && s.doc.lists[t.list]?.children.length === 1;
+  });
   const progress = useApp((s) => {
     const t = s.doc.tasks[id];
     if (!t?.children.length) return '';
@@ -136,6 +141,7 @@ export const Row = memo(function Row({ row, selected }: Props) {
           data-id={id}
           rows={1}
           value={task.text}
+          placeholder={firstTask ? 'Type your first task' : undefined}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"

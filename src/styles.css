@@ -154,13 +154,6 @@ kbd {
 .side-item.is-active { background: var(--current); font-weight: 650; }
 .side-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count { margin-left: auto; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; font-weight: 450; }
-.side-x { visibility: hidden; color: var(--faint); font-size: 15px; width: 18px; line-height: 1; border-radius: 4px; }
-.side-item:hover .side-x { visibility: visible; }
-.side-x:hover { color: var(--ink); background: var(--hover); }
-.side-item .side-x + .count { margin-left: 0; }
-.side-item .side-label + .side-x { margin-left: auto; }
-.side-item.confirm { flex-wrap: wrap; cursor: default; background: var(--current); font-size: 13px; }
-.side-item.confirm span { flex-basis: 100%; }
 .side-new {
   display: flex;
   gap: 8px;
@@ -172,15 +165,6 @@ kbd {
 }
 .side-new span { color: var(--faint); }
 .side-new:hover { background: var(--hover); color: var(--ink); }
-.rename {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-weight: 650;
-  user-select: text;
-  -webkit-user-select: text;
-}
 .ghost-btn { font-size: 12.5px; color: var(--dim); padding: 2px 8px; border-radius: 6px; }
 .ghost-btn:hover { background: var(--hover); color: var(--ink); }
 .ghost-btn.danger { color: var(--accent); }
@@ -222,6 +206,7 @@ kbd {
   background: var(--accent);
 }
 .tab .count { margin-left: 0; }
+.tab.is-menu { background: var(--current); color: var(--ink); }
 .tab-add { flex: none; color: var(--dim); font-size: 18px; padding: 0 8px; margin-left: 2px; }
 .tabs-sub { display: flex; align-items: center; gap: 4px; padding: 6px 0 4px; }
 .pill { padding: 4px 12px; border-radius: 8px; font-size: 14px; color: var(--dim); display: flex; gap: 6px; align-items: baseline; }
@@ -593,3 +578,47 @@ kbd {
   .hints .hint:nth-child(n + 3) { display: none; }
   .titlebar .app-name { display: none; }
 }
+
+/* ───────────── list right-click menu ───────────── */
+
+.menu-layer { position: fixed; inset: 0; z-index: 45; }
+.context-menu {
+  position: fixed;
+  min-width: 220px;
+  padding: 5px;
+  background: color-mix(in oklab, var(--panel) 95%, var(--ink));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  animation: calc(120ms * var(--motion)) ease-out both fade;
+}
+.context-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 14px;
+  border-radius: 6px;
+  font-size: 14.5px;
+}
+.context-menu button:hover { background: var(--accent); color: #fff; }
+.context-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 6px; }
+
+/* ───────────── list name window ───────────── */
+
+.name-input {
+  width: 100%;
+  font-size: 16px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line);
+  background: var(--pill);
+  outline: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.name-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+.name-input::placeholder { color: var(--faint); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary:disabled:hover { background: var(--ink); }
+
+.editor textarea::placeholder { color: var(--faint); opacity: 1; }

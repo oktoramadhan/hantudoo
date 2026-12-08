@@ -161,8 +161,11 @@ export function listStats(doc: Doc, listId: string): Stats {
   const walk = (ids: string[]) => {
     for (const id of ids) {
       const t = doc.tasks[id];
-      s.all++;
-      s[t.status]++;
+      // A blank task with nothing under it (like a new list's first row) isn't counted yet.
+      if (t.text.trim() || t.children.length) {
+        s.all++;
+        s[t.status]++;
+      }
       walk(t.children);
     }
   };

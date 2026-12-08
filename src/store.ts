@@ -23,7 +23,7 @@ import { loadDoc, saveDoc } from './lib/platform';
 
 export const END = 1_000_000_000;
 
-export type Modal = null | 'settings' | 'keys' | 'picker' | 'about' | 'findAll';
+export type Modal = null | 'settings' | 'keys' | 'picker' | 'about' | 'findAll' | 'listName';
 export type PaletteId = 'folio' | 'warm' | 'ink' | 'olive' | 'graphite';
 
 export interface Settings {
@@ -75,7 +75,10 @@ export interface UI {
   distraction: boolean;
   modal: Modal;
   every: { list: number; task: number; query: string; from: Level };
+  /** The list the name window renames; null while it creates a new list. */
   renaming: string | null;
+  /** The right-click menu for a list, at a point in the window. */
+  listMenu: { id: string; x: number; y: number } | null;
   lastCursor: Record<string, string>;
 }
 
@@ -115,6 +118,7 @@ const initialUI: UI = {
   modal: null,
   every: { list: 0, task: 0, query: '', from: 'outline' },
   renaming: null,
+  listMenu: null,
   lastCursor: {},
 };
 
@@ -751,9 +755,19 @@ export const act = {
     const i = order.indexOf(ui.listId);
     act.switchList(order[(i + dir + order.length) % order.length]);
   },
+  /** Opens the name window to create a list. */
   newList() {
+    setUI((ui) => {
+      ui.listMenu = null;
+      ui.renaming = null;
+      ui.modal = 'listName';
+    });
+  },
+  createList(name: string) {
+    const clean = name.trim();
+    if (!clean) return;
     commit((d, ui) => {
-      const list = createList(d, 'New list');
+      const list = createList(d, clean);
       const t = createTask(d, list.id, null);
       place(d, t.id, null, list.id, 0);
       ui.listId = list.id;
@@ -761,14 +775,17 @@ export const act = {
       ui.frameId = null;
       ui.filter = 'all';
       ui.tag = null;
-      ui.renaming = list.id;
+      ui.renaming = null;
+      ui.modal = null;
       focus(ui, t.id, 0);
     });
   },
-  startRename(id: string | null) {
+  /** Opens the name window to rename a list. */
+  startRename(id: string) {
     setUI((ui) => {
+      ui.listMenu = null;
       ui.renaming = id;
-      if (!id) ui.focusTick++;
+      ui.modal = 'listName';
     });
   },
   renameList(id: string, name: string) {
@@ -776,6 +793,18 @@ export const act = {
       const clean = name.trim();
       if (clean && d.lists[id]) d.lists[id].name = clean;
       ui.renaming = null;
+      ui.modal = null;
+      ui.focusTick++;
+    });
+  },
+  openListMenu(id: string, x: number, y: number) {
+    setUI((ui) => {
+      ui.listMenu = { id, x, y };
+    });
+  },
+  closeListMenu() {
+    setUI((ui) => {
+      ui.listMenu = null;
       ui.focusTick++;
     });
   },
@@ -813,9 +842,9 @@ export const act = {
       focus(ui, ids[0] ?? null, END);
     });
   },
-  exportCurrent(): { name: string; contents: string } | null {
+  exportList(id?: string): { name: string; contents: string } | null {
     const { doc, ui } = get();
-    const list = doc.lists[ui.listId];
+    const list = doc.lists[id ?? ui.listId];
     if (!list) return null;
     return { name: `${list.name}.todo`, contents: serializeTodo(list.name, toNodes(doc, list.children)) };
   },

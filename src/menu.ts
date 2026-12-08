@@ -13,7 +13,7 @@ function caret(): number {
   return el instanceof HTMLTextAreaElement ? (el.selectionStart ?? END) : END;
 }
 
-async function confirmDelete(name: string): Promise<boolean> {
+export async function confirmDelete(name: string): Promise<boolean> {
   const message = `Delete “${name}” and all of its tasks? You can undo with ⌘Z.`;
   if (!isTauri) return window.confirm(message);
   const { ask } = await import('@tauri-apps/plugin-dialog');
@@ -48,7 +48,6 @@ export async function runMenu(id: string) {
     case 'new_list':
       return act.newList();
     case 'rename_list':
-      if (settings.layout === 'zoom' && !settings.showSidebar) act.setSetting('showSidebar', true);
       return act.startRename(ui.listId);
     case 'delete_list': {
       const list = doc.lists[ui.listId];
