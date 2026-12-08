@@ -3,9 +3,10 @@ use std::{fs, path::PathBuf, sync::Mutex};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::{
-    menu::{Menu, PredefinedMenuItem, Submenu},
-    Manager, State,
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    AppHandle, Emitter, Manager, State, Wry,
 };
+use tauri_plugin_opener::OpenerExt;
 
 struct Db(Mutex<Connection>);
 
@@ -195,6 +196,126 @@ fn data_location() -> String {
     db_path().to_string_lossy().to_string()
 }
 
+fn item(h: &AppHandle, id: &str, text: &str, accel: Option<&str>) -> tauri::Result<MenuItem<Wry>> {
+    MenuItem::with_id(h, id, text, true, accel)
+}
+
+fn sep(h: &AppHandle) -> tauri::Result<PredefinedMenuItem<Wry>> {
+    PredefinedMenuItem::separator(h)
+}
+
+/// The native menu bar. Each custom item's id is sent to the page as a "menu"
+/// event. Shortcuts here match the page's own: the page handles a key first and
+/// the menu only runs it when the page lets the key through (or on a click).
+fn build_menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let app_menu = Submenu::with_items(
+        h,
+        "Hantudoo",
+        true,
+        &[
+            &item(h, "about", "About Hantudoo", None)?,
+            &sep(h)?,
+            &item(h, "settings", "Settings…", Some("CmdOrCtrl+,"))?,
+            &sep(h)?,
+            &PredefinedMenuItem::quit(h, Some("Quit Hantudoo"))?,
+        ],
+    )?;
+    let file_menu = Submenu::with_items(
+        h,
+        "File",
+        true,
+        &[
+            &item(h, "new_list", "New List…", Some("CmdOrCtrl+N"))?,
+            &item(h, "rename_list", "Rename List…", None)?,
+            &item(h, "delete_list", "Delete List", None)?,
+            &sep(h)?,
+            &item(h, "import", "Import…", Some("CmdOrCtrl+O"))?,
+            &item(h, "export", "Export List…", Some("Shift+CmdOrCtrl+E"))?,
+            &sep(h)?,
+            &item(h, "reveal_backups", "Reveal Backups", None)?,
+        ],
+    )?;
+    let edit_menu = Submenu::with_items(
+        h,
+        "Edit",
+        true,
+        &[
+            &item(h, "undo", "Undo", Some("CmdOrCtrl+Z"))?,
+            &item(h, "redo", "Redo", Some("Shift+CmdOrCtrl+Z"))?,
+            &sep(h)?,
+            &PredefinedMenuItem::cut(h, None)?,
+            &PredefinedMenuItem::copy(h, None)?,
+            &PredefinedMenuItem::paste(h, None)?,
+            &sep(h)?,
+            &item(h, "select_all_rows", "Select All Rows", Some("CmdOrCtrl+A"))?,
+            &item(h, "find", "Find…", Some("CmdOrCtrl+F"))?,
+            &item(h, "find_all", "Find in Every List…", Some("Shift+CmdOrCtrl+F"))?,
+        ],
+    )?;
+    let task_menu = Submenu::with_items(
+        h,
+        "Task",
+        true,
+        &[
+            &item(h, "new_task", "New Task Below", None)?,
+            &item(h, "new_child", "New Child Task", None)?,
+            &sep(h)?,
+            &item(h, "done", "Done", None)?,
+            &item(h, "canceled", "Canceled", None)?,
+            &sep(h)?,
+            &item(h, "indent", "Indent", None)?,
+            &item(h, "outdent", "Outdent", None)?,
+            &item(h, "move_up", "Move Up", None)?,
+            &item(h, "move_down", "Move Down", None)?,
+            &sep(h)?,
+            &item(h, "fold", "Fold or Unfold", Some("CmdOrCtrl+."))?,
+            &item(h, "duplicate", "Duplicate", Some("CmdOrCtrl+D"))?,
+            &item(h, "delete", "Delete", None)?,
+        ],
+    )?;
+    let view_menu = Submenu::with_items(
+        h,
+        "View",
+        true,
+        &[
+            &item(h, "center", "Center Current Task", Some("CmdOrCtrl+J"))?,
+            &sep(h)?,
+            &item(h, "layout_zoom", "Zoom Layout", None)?,
+            &item(h, "layout_tabs", "Tabs Layout", None)?,
+            &item(h, "layout_next", "Next Layout", Some("Shift+CmdOrCtrl+L"))?,
+            &sep(h)?,
+            &item(h, "toggle_sidebar", "Sidebar", Some("CmdOrCtrl+B"))?,
+            &item(h, "toggle_status", "Status Bar", None)?,
+            &item(h, "distraction", "Distraction-Free Mode", Some("Shift+CmdOrCtrl+D"))?,
+            &item(h, "compact", "Compact Rows", None)?,
+            &sep(h)?,
+            &item(h, "text_larger", "Larger List Text", Some("Shift+CmdOrCtrl+="))?,
+            &item(h, "text_smaller", "Smaller List Text", Some("Shift+CmdOrCtrl+-"))?,
+            &item(h, "text_actual", "Actual Size", Some("CmdOrCtrl+0"))?,
+            &sep(h)?,
+            &item(h, "filter_all", "All Tasks", Some("CmdOrCtrl+1"))?,
+            &item(h, "filter_open", "Open Tasks", Some("CmdOrCtrl+2"))?,
+            &item(h, "filter_done", "Done Tasks", Some("CmdOrCtrl+3"))?,
+            &item(h, "filter_canceled", "Canceled Tasks", Some("CmdOrCtrl+4"))?,
+            &sep(h)?,
+            &item(h, "list_prev", "Previous List", None)?,
+            &item(h, "list_next", "Next List", None)?,
+            &item(h, "go_to_list", "Go to List…", Some("CmdOrCtrl+P"))?,
+            &PredefinedMenuItem::fullscreen(h, None)?,
+        ],
+    )?;
+    let help_menu = Submenu::with_items(
+        h,
+        "Help",
+        true,
+        &[&item(h, "shortcuts", "Keyboard Shortcuts", Some("CmdOrCtrl+K"))?],
+    )?;
+    #[cfg(target_os = "macos")]
+    help_menu.set_as_help_menu_for_nsapp()?;
+
+    Menu::with_items(h, &[&app_menu, &file_menu, &edit_menu, &task_menu, &view_menu, &help_menu])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -204,47 +325,20 @@ pub fn run() {
             let conn = open_db()?;
             app.manage(Db(Mutex::new(conn)));
 
-            // A small menu: Undo/Redo are left out on purpose so the app's own
-            // history handles ⌘Z / ⇧⌘Z instead of the text field's.
-            let h = app.handle();
-            let app_menu = Submenu::with_items(
-                h,
-                "Hantudoo",
-                true,
-                &[
-                    &PredefinedMenuItem::about(h, Some("About Hantudoo"), None)?,
-                    &PredefinedMenuItem::separator(h)?,
-                    &PredefinedMenuItem::hide(h, None)?,
-                    &PredefinedMenuItem::hide_others(h, None)?,
-                    &PredefinedMenuItem::show_all(h, None)?,
-                    &PredefinedMenuItem::separator(h)?,
-                    &PredefinedMenuItem::quit(h, None)?,
-                ],
-            )?;
-            let edit_menu = Submenu::with_items(
-                h,
-                "Edit",
-                true,
-                &[
-                    &PredefinedMenuItem::cut(h, None)?,
-                    &PredefinedMenuItem::copy(h, None)?,
-                    &PredefinedMenuItem::paste(h, None)?,
-                    &PredefinedMenuItem::select_all(h, None)?,
-                ],
-            )?;
-            let window_menu = Submenu::with_items(
-                h,
-                "Window",
-                true,
-                &[
-                    &PredefinedMenuItem::minimize(h, None)?,
-                    &PredefinedMenuItem::fullscreen(h, None)?,
-                    &PredefinedMenuItem::close_window(h, None)?,
-                ],
-            )?;
-            let menu = Menu::with_items(h, &[&app_menu, &edit_menu, &window_menu])?;
+            let menu = build_menu(app.handle())?;
             app.set_menu(menu)?;
             Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            if id == "reveal_backups" {
+                let dir = data_dir().join("backups");
+                let _ = fs::create_dir_all(&dir);
+                let _ = app.opener().reveal_item_in_dir(&dir);
+            } else {
+                // Everything else is an app action; the page runs it.
+                let _ = app.emit("menu", id);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             load_snapshot,

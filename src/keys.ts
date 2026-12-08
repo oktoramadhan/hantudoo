@@ -58,6 +58,14 @@ export function handleKeyDown(e: KeyboardEvent) {
     e.stopPropagation();
   };
 
+  // ⌘A in a plain text field selects its text. Handling it here keeps the menu's
+  // "Select All Rows" (also ⌘A) from running instead.
+  if (cmd && !shift && !alt && lower === 'a' && target instanceof HTMLInputElement) {
+    stop();
+    target.select();
+    return;
+  }
+
   // ── modals keep their own keys; only a few globals pass through ──
   if (ui.modal) {
     if (key === 'Escape') {
@@ -87,7 +95,8 @@ export function handleKeyDown(e: KeyboardEvent) {
     if (lower === 'o' && !shift) return g(() => void importList());
     if (lower === 'e' && shift) return g(() => void exportList());
     if (lower === 'b' && !shift) return g(() => act.setSetting('showSidebar', !get().settings.showSidebar));
-    if (lower === 'f' && shift) return g(() => act.toggleDistraction());
+    if (lower === 'f' && shift) return g(() => act.toggleModal('findAll'));
+    if (lower === 'd' && shift) return g(() => act.toggleDistraction());
     if (lower === 'l' && shift) return g(() => act.cycleLayout());
     if (shift && e.code === 'Equal') return g(() => act.bumpScale(1));
     if (shift && e.code === 'Minus') return g(() => act.bumpScale(-1));
@@ -231,11 +240,11 @@ function rowKeys(e: KeyboardEvent, id: string, ta: HTMLTextAreaElement, m: Mods,
     if (k === 'a' && shift) return stop(), act.selectBranch();
     if (k === 'a' && !shift) {
       // First ⌘A selects the row's text; the next one selects every row.
+      // Always handled here, so the menu's ⌘A item doesn't also run.
+      stop();
       const allText = ta.selectionStart === 0 && ta.selectionEnd === ta.value.length;
-      if (allText || selectedIds().length) {
-        stop();
-        act.selectAll();
-      }
+      if (allText || selectedIds().length) act.selectAll();
+      else ta.select();
       return;
     }
   }

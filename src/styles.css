@@ -573,6 +573,13 @@ kbd {
 .picker-list { display: flex; flex-direction: column; margin-top: 10px; }
 .picker-list button { text-align: left; padding: 8px 13px; border-radius: 8px; font-size: 15.5px; }
 .picker-list button.is-on { background: var(--current); font-weight: 600; }
+.find-all { max-height: 50vh; overflow-y: auto; }
+.find-all button { display: flex; gap: 12px; align-items: baseline; }
+.find-all button.is-on { font-weight: 450; }
+.find-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-list { flex: none; font-size: 13px; color: var(--dim); }
+.find-all .st-done .find-text { color: var(--dim); }
+.find-all .st-canceled .find-text { color: var(--faint); text-decoration: line-through; }
 
 .power { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
 

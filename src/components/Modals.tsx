@@ -172,12 +172,13 @@ const KEYS_RIGHT: Group[] = [
   ]],
   ['Find and filter', [
     ['Find', ['⌘F']],
+    ['Find in every list', ['⇧⌘F']],
     ['Show all, open tasks', ['⌘1', '⌘2']],
     ['Show done, canceled', ['⌘3', '⌘4']],
   ]],
   ['Window', [
     ['Show or hide the sidebar', ['⌘B']],
-    ['Distraction-free mode', ['⇧⌘F']],
+    ['Distraction-free mode', ['⇧⌘D']],
     ['Next layout', ['⇧⌘L']],
     ['Settings', ['⌘,']],
     ['Keyboard shortcuts', ['⌘K']],
@@ -269,6 +270,74 @@ function PickerModal() {
   );
 }
 
+const MAX_RESULTS = 60;
+
+/** ⇧⌘F: search task text across every list; ↩ opens the list at that task. */
+function FindAllModal() {
+  const doc = useApp((s) => s.doc);
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const results = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return [];
+    const out: { id: string; text: string; list: string; status: string }[] = [];
+    const walk = (ids: string[], list: string) => {
+      for (const id of ids) {
+        if (out.length >= MAX_RESULTS) return;
+        const t = doc.tasks[id];
+        if (t.text.toLowerCase().includes(needle)) out.push({ id, text: t.text, list, status: t.status });
+        walk(t.children, list);
+      }
+    };
+    for (const listId of doc.listOrder) walk(doc.lists[listId].children, doc.lists[listId].name);
+    return out;
+  }, [doc, q]);
+  const open = (id?: string) => {
+    if (!id) return;
+    act.closeModal();
+    act.openAt(id);
+  };
+  useEffect(() => {
+    document.querySelector('.find-all .is-on')?.scrollIntoView({ block: 'nearest' });
+  }, [i]);
+  return (
+    <Modal title="Find in every list">
+      <input
+        className="picker-input"
+        autoFocus
+        value={q}
+        placeholder="Task text"
+        onChange={(e) => {
+          setQ(e.target.value);
+          setI(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setI((v) => Math.min(results.length - 1, v + 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setI((v) => Math.max(0, v - 1));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            open(results[i]?.id);
+          }
+        }}
+      />
+      <div className="picker-list find-all">
+        {results.map((r, n) => (
+          <button key={r.id} className={`${n === i ? 'is-on' : ''} st-${r.status}`} onMouseEnter={() => setI(n)} onClick={() => open(r.id)}>
+            <span className="find-text">{r.text || 'Untitled task'}</span>
+            <span className="find-list">{r.list}</span>
+          </button>
+        ))}
+        {q.trim() && !results.length && <p className="modal-note">No task matches.</p>}
+        {results.length === MAX_RESULTS && <p className="modal-note">Showing the first {MAX_RESULTS}. Type more to narrow it.</p>}
+      </div>
+    </Modal>
+  );
+}
+
 function AboutModal() {
   const [where, setWhere] = useState('');
   useEffect(() => void dataLocation().then(setWhere), []);
@@ -297,5 +366,6 @@ export function Modals() {
   if (modal === 'keys') return <KeysModal />;
   if (modal === 'picker') return <PickerModal />;
   if (modal === 'about') return <AboutModal />;
+  if (modal === 'findAll') return <FindAllModal />;
   return null;
 }

@@ -4,6 +4,7 @@ import { EveryList } from './components/EveryList';
 import { Modals } from './components/Modals';
 import { Outline } from './components/Outline';
 import { handleCopy, handleCut, handleKeyDown, handlePaste } from './keys';
+import { listenToMenu } from './menu';
 import { isTauri } from './lib/platform';
 import { attachCanvas, resize } from './lib/power';
 import { init, useApp } from './store';
@@ -52,6 +53,9 @@ export default function App() {
 
   useEffect(() => {
     void init();
+    let stopMenu: (() => void) | undefined;
+    let cancelled = false;
+    void listenToMenu().then((un) => (cancelled ? un() : (stopMenu = un)));
     window.addEventListener('keydown', handleKeyDown, true);
     document.addEventListener('copy', handleCopy);
     document.addEventListener('cut', handleCut);
@@ -61,6 +65,8 @@ export default function App() {
       document.removeEventListener('copy', handleCopy);
       document.removeEventListener('cut', handleCut);
       document.removeEventListener('paste', handlePaste);
+      cancelled = true;
+      stopMenu?.();
     };
   }, []);
 

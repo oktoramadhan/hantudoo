@@ -23,7 +23,7 @@ import { loadDoc, saveDoc } from './lib/platform';
 
 export const END = 1_000_000_000;
 
-export type Modal = null | 'settings' | 'keys' | 'picker' | 'about';
+export type Modal = null | 'settings' | 'keys' | 'picker' | 'about' | 'findAll';
 export type PaletteId = 'folio' | 'warm' | 'ink' | 'olive' | 'graphite';
 
 export interface Settings {
