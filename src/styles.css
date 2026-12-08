@@ -44,6 +44,10 @@
 }
 [data-density='compact'] { --row-pad: 2px; }
 
+/* The line under the status bar. */
+:root { --statusline: color-mix(in oklab, var(--ink) 30%, var(--bg)); }
+[data-mode='dark'] { --statusline: #262629; }
+
 /* ───────────── base ───────────── */
 
 * { box-sizing: border-box; }
@@ -124,14 +128,16 @@ kbd {
 /* ───────────── sidebar ───────────── */
 
 .sidebar {
+  /* Flush with the window: full height up behind the title bar, no rounded inset. */
+  position: relative;
   width: var(--sidebar-w);
   flex: none;
-  margin: 0 0 0 5px;
-  padding: 2px 5px 16px;
+  margin: -38px 0 0;
+  padding: 0 5px 16px;
   background: var(--panel);
-  border-radius: 12px;
   overflow-y: auto;
 }
+.sidebar-drag { height: 40px; flex: none; }
 .sidebar h3 {
   font-family: var(--serif);
   font-size: 17px;
@@ -443,7 +449,7 @@ kbd {
   height: 40px;
   margin: 0 5px;
   padding: 0 8px;
-  border-bottom: 1.5px solid color-mix(in oklab, var(--ink) 30%, var(--bg));
+  border-bottom: 1.5px solid var(--statusline);
   font-size: 14px;
   color: var(--dim);
   white-space: nowrap;

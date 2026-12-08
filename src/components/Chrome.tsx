@@ -104,6 +104,8 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
+      {/* The strip behind the window buttons still drags the window. */}
+      <div className="sidebar-drag" data-tauri-drag-region />
       <h3>Lists</h3>
       {doc.listOrder.map((id) => (
         <ListItem key={id} id={id} count={stats[id].open} active={id === listId} />
