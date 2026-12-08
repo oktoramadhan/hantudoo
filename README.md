@@ -27,3 +27,23 @@ links render inline while you edit them as plain text.
 
 Zoom levels (⌘↓ in, ⌘↑ out): every list → outline → list → framed task.
 ⌘K shows every shortcut.
+
+## Releases and updates
+
+The app updates itself from GitHub Releases on
+[oktoramadhan/hantudoo](https://github.com/oktoramadhan/hantudoo): Settings › Version ›
+**Check for updates**, Hantudoo › **Check for Updates…**, or the "Update to x.y.z" button
+that appears in the status bar after a quiet check at launch.
+
+Updates are signed. The private key lives at `~/.tauri/hantudoo.key` (never commit it,
+and back it up: without it you can't ship updates to existing installs). The public key
+is in `src-tauri/tauri.conf.json` under `plugins.updater`.
+
+To ship a new version:
+
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. `npm run release -- "What changed"` — builds and fills `release/v<version>/`.
+3. Commit, push, and create a GitHub release tagged `v<version>` with every file from
+   `release/v<version>/` attached (`latest.json`, `Hantudoo.app.tar.gz`, the `.dmg`).
+
+Installed apps see the update as soon as the release is published.

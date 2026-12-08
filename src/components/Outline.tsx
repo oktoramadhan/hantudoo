@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFlip } from '../lib/flip';
+import { isMac } from '../lib/platform';
 import { ancestors } from '../model/doc';
 import { act, rowsOf, selectedIds, useApp } from '../store';
 import { Row, Strip } from './Row';
@@ -143,7 +144,20 @@ const rowAt = (x: number, y: number) =>
 
 /** Mouse on rows: shift-click and drag-across select rows; right-click opens the task menu. */
 function useRowMouse() {
+  // Whether you had text highlighted *before* this right-click. macOS selects the
+  // word under the pointer as part of a right-click, so checking later would always
+  // say "yes" and the task menu would never show.
+  const keepSystemMenu = useRef(false);
+
   const onMouseDown = (e: React.MouseEvent) => {
+    const secondary = e.button === 2 || (isMac && e.button === 0 && e.ctrlKey);
+    if (secondary) {
+      const ta = (e.target as HTMLElement).closest('.row')?.querySelector('textarea');
+      keepSystemMenu.current = !!ta && document.activeElement === ta && ta.selectionStart !== ta.selectionEnd;
+      // Stop WebKit from selecting the word under the pointer; the task menu opens instead.
+      if (!keepSystemMenu.current) e.preventDefault();
+      return;
+    }
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest('button')) return;
@@ -181,9 +195,10 @@ function useRowMouse() {
   const onContextMenu = (e: React.MouseEvent) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('.row[data-row]')?.dataset.row;
     if (!id) return;
-    // With text highlighted, keep the system menu (Copy, Paste, Look Up…).
-    const ta = (e.target as HTMLElement).closest('.row')?.querySelector('textarea');
-    if (ta && ta.selectionStart !== ta.selectionEnd && document.activeElement === ta) return;
+    // With text you highlighted yourself, keep the system menu (Copy, Paste, Look Up…).
+    const keep = keepSystemMenu.current;
+    keepSystemMenu.current = false;
+    if (keep) return;
     e.preventDefault();
     act.openTaskMenu(id, e.clientX, e.clientY);
   };

@@ -8,6 +8,7 @@ import { listenToMenu } from './menu';
 import { isTauri } from './lib/platform';
 import { attachCanvas, resize } from './lib/power';
 import { attachTextZoom } from './lib/zoomGesture';
+import { checkQuietlySoon } from './lib/updater';
 import { EASE, MOVE_MS } from './lib/flip';
 import { act, init, useApp } from './store';
 
@@ -56,6 +57,7 @@ export default function App() {
 
   useEffect(() => {
     void init();
+    checkQuietlySoon();
     let stopMenu: (() => void) | undefined;
     let cancelled = false;
     void listenToMenu().then((un) => (cancelled ? un() : (stopMenu = un)));

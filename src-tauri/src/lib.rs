@@ -214,6 +214,7 @@ fn build_menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         &[
             &item(h, "about", "About Hantudoo", None)?,
+            &item(h, "check_updates", "Check for Updates…", None)?,
             &sep(h)?,
             &item(h, "settings", "Settings…", Some("CmdOrCtrl+,"))?,
             &sep(h)?,
@@ -321,6 +322,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let conn = open_db()?;
             app.manage(Db(Mutex::new(conn)));

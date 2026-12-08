@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { dataLocation } from '../lib/platform';
 import { exportList, importList } from '../keys';
 import { confirmDelete, runMenu } from '../menu';
+import { APP_VERSION, checkForUpdate, installUpdate, useUpdate } from '../lib/updater';
 import { act, type PaletteId, type Settings, useApp } from '../store';
 import { Kbd } from './Chrome';
 
@@ -110,6 +111,19 @@ function SettingsModal() {
         <div className="row-of">
           <Toggle checked={s.showSidebar} onChange={set('showSidebar')} label="Sidebar" />
           <Toggle checked={s.showStatus} onChange={set('showStatus')} label="Status bar" />
+        </div>
+        <span>Version</span>
+        <div className="row-of version-row">
+          <span className="dim">{APP_VERSION}</span>
+          <button
+            className="btn"
+            onClick={() => {
+              act.toggleModal('update');
+              void checkForUpdate();
+            }}
+          >
+            Check for updates
+          </button>
         </div>
         <span>Lists</span>
         <div className="row-of">
@@ -410,7 +424,6 @@ export function ListMenu() {
 export function TaskMenu() {
   const menu = useApp((s) => s.ui.taskMenu);
   const status = useApp((s) => (s.ui.taskMenu ? s.doc.tasks[s.ui.taskMenu.id]?.status : undefined));
-  const hasChildren = useApp((s) => !!(s.ui.taskMenu && s.doc.tasks[s.ui.taskMenu.id]?.children.length));
   const many = useApp((s) => !!s.ui.anchor && s.ui.anchor !== s.ui.head);
   if (!menu || !status) return null;
   const run = (id: string) => () => void runMenu(id);
@@ -420,23 +433,105 @@ export function TaskMenu() {
       y={menu.y}
       onClose={() => act.closeTaskMenu()}
       items={[
-        { label: 'New task below', keys: '↩', run: run('new_task') },
-        { label: 'New child task', keys: '⌃↩', run: run('new_child') },
-        'sep',
-        { label: status === 'done' ? 'Mark as open' : many ? 'Mark done' : 'Done', keys: '⌘↩', run: run('done') },
+        { label: status === 'done' ? 'Mark as open' : 'Done', keys: '⌘↩', run: run('done') },
         { label: status === 'canceled' ? 'Mark as open' : 'Canceled', keys: '⇧⌘↩', run: run('canceled') },
         'sep',
+        { label: 'New task below', keys: '↩', run: run('new_task') },
+        { label: 'New child task', keys: '⌃↩', run: run('new_child') },
         { label: 'Indent', keys: 'Tab', run: run('indent') },
         { label: 'Outdent', keys: '⇧Tab', run: run('outdent') },
-        { label: 'Move up', keys: '⇧⌘↑', run: run('move_up') },
-        { label: 'Move down', keys: '⇧⌘↓', run: run('move_down') },
-        'sep',
-        ...(hasChildren ? [{ label: 'Fold or unfold', keys: '⌘.', run: run('fold') } as MenuItem] : []),
-        { label: 'Zoom in', keys: '⌘↓', run: () => act.zoomIn() },
         { label: 'Duplicate', keys: '⌘D', run: run('duplicate') },
-        { label: many ? 'Delete tasks' : 'Delete', keys: '⌘⌫', run: run('delete') },
+        'sep',
+        { label: 'Copy', keys: '⌘C', run: run('copy_tasks') },
+        { label: 'Cut', keys: '⌘X', run: run('cut_tasks') },
+        { label: 'Paste', keys: '⌘V', run: run('paste_tasks') },
+        'sep',
+        { label: many ? 'Delete tasks' : 'Delete task', keys: '⌘⌫', run: run('delete') },
       ]}
     />
+  );
+}
+
+const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+
+/** Check for updates → what's new → download with progress → restart. */
+function UpdateModal() {
+  const phase = useUpdate((s) => s.phase);
+  let body: React.ReactNode;
+  let actions: React.ReactNode = (
+    <button className="btn primary" onClick={() => act.closeModal()}>
+      Done
+    </button>
+  );
+  switch (phase.kind) {
+    case 'idle':
+    case 'checking':
+      body = <p className="update-line"><span className="spinner" /> Checking for updates…</p>;
+      break;
+    case 'latest':
+      body = <p className="update-line">You’re on the latest version, <strong>{APP_VERSION}</strong>.</p>;
+      break;
+    case 'available':
+      body = (
+        <>
+          <p className="update-line">
+            Hantudoo <strong>{phase.version}</strong> is available. You have {APP_VERSION}.
+          </p>
+          {phase.notes && <div className="update-notes">{phase.notes}</div>}
+        </>
+      );
+      actions = (
+        <>
+          <button className="btn" onClick={() => act.closeModal()}>
+            Later
+          </button>
+          <button className="btn primary" onClick={() => void installUpdate()}>
+            Install and restart
+          </button>
+        </>
+      );
+      break;
+    case 'downloading': {
+      const pct = phase.total ? Math.min(100, (phase.got / phase.total) * 100) : null;
+      body = (
+        <>
+          <p className="update-line">
+            Downloading… {phase.total ? `${mb(phase.got)} of ${mb(phase.total)}` : mb(phase.got)}
+          </p>
+          <div className="progress-track">
+            <div className={`progress-fill${pct === null ? ' is-unknown' : ''}`} style={{ width: `${pct ?? 40}%` }} />
+          </div>
+        </>
+      );
+      actions = null;
+      break;
+    }
+    case 'restarting':
+      body = <p className="update-line"><span className="spinner" /> Installed. Restarting…</p>;
+      actions = null;
+      break;
+    case 'error':
+      body = <p className="update-line">Couldn’t check for updates. {phase.message}</p>;
+      actions = (
+        <>
+          <button className="btn" onClick={() => act.closeModal()}>
+            Close
+          </button>
+          <button className="btn primary" onClick={() => void checkForUpdate()}>
+            Try again
+          </button>
+        </>
+      );
+      break;
+    case 'unsupported':
+      body = <p className="update-line">Updates work in the desktop app. You’re running Hantudoo in a browser.</p>;
+      break;
+  }
+  return (
+    <Modal title="Software update">
+      {body}
+      {actions && <footer className="modal-foot">{actions}</footer>}
+    </Modal>
   );
 }
 
@@ -444,7 +539,7 @@ function AboutModal() {
   const [where, setWhere] = useState('');
   useEffect(() => void dataLocation().then(setWhere), []);
   return (
-    <Modal title="Hantudoo">
+    <Modal title={`Hantudoo ${APP_VERSION}`}>
       <p className="about">
         A keyboard-first outliner for tasks. Every list lives in one SQLite database on your machine, written as you work and backed up daily. No
         account.
@@ -469,5 +564,6 @@ export function Modals() {
   if (modal === 'about') return <AboutModal />;
   if (modal === 'findAll') return <FindAllModal />;
   if (modal === 'listName') return <ListNameModal />;
+  if (modal === 'update') return <UpdateModal />;
   return null;
 }

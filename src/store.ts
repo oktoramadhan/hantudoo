@@ -23,8 +23,11 @@ import type { Doc, Filter, Level, Status } from './model/types';
 import { loadDoc, saveDoc } from './lib/platform';
 
 export const END = 1_000_000_000;
+/** List text size limits (1 = 100%). */
+export const MIN_SCALE = 0.5;
+export const MAX_SCALE = 1.6;
 
-export type Modal = null | 'settings' | 'keys' | 'about' | 'findAll' | 'listName';
+export type Modal = null | 'settings' | 'keys' | 'about' | 'findAll' | 'listName' | 'update';
 export type PaletteId = 'folio' | 'warm' | 'ink' | 'olive' | 'graphite';
 
 export interface Settings {
@@ -297,7 +300,7 @@ export const act = {
   },
   bumpScale(dir: 1 | -1) {
     const s = get().settings.fontScale;
-    act.setSetting('fontScale', Math.round(Math.min(1.6, Math.max(0.8, s + dir * 0.1)) * 10) / 10);
+    act.setSetting('fontScale', Math.round(Math.min(MAX_SCALE, Math.max(MIN_SCALE, s + dir * 0.1)) * 10) / 10);
   },
   cycleLayout() {
     act.setSetting('layout', get().settings.layout === 'zoom' ? 'tabs' : 'zoom');
@@ -694,8 +697,10 @@ export const act = {
     });
   },
   everyQuery(query: string) {
-    setUI((ui) => {
-      ui.every = { ...ui.every, query, list: 0, task: 0 };
+    setUI((ui, doc) => {
+      // Typing jumps to the first match; clearing the search goes back to your current list.
+      const list = query.trim() ? 0 : Math.max(0, everyLists(doc, '').indexOf(ui.listId));
+      ui.every = { ...ui.every, query, list, task: 0 };
     });
   },
   everyPick(listIdx: number, taskIdx: number) {
@@ -957,9 +962,11 @@ export const act = {
   },
 
   // clipboard
-  copyText(): string {
+  /** The selected rows (or, from the right-click menu, the cursor's task) as .todo text. */
+  copyText(orCursor = false): string {
     const { doc, ui } = get();
-    return serializeItems(toNodes(doc, rootsOf(doc, selectedIds(doc, ui))));
+    const ids = orCursor ? targets(doc, ui) : selectedIds(doc, ui);
+    return serializeItems(toNodes(doc, rootsOf(doc, ids)));
   },
   pasteText(text: string) {
     const { items } = parseTodo(text);

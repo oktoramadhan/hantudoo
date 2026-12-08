@@ -181,7 +181,19 @@ export const Row = memo(function Row({ row, selected }: Props) {
   );
 });
 
-export function Strip({ id, depth, active, onPick }: { id: string; depth: number; active?: boolean; onPick: () => void }) {
+export function Strip({
+  id,
+  depth,
+  active,
+  onPick,
+  onHover,
+}: {
+  id: string;
+  depth: number;
+  active?: boolean;
+  onPick: () => void;
+  onHover?: () => void;
+}) {
   const task = useApp((s) => s.doc.tasks[id]);
   if (!task) return null;
   const w = Math.min(36 + task.text.length * 4.2, 300);
@@ -193,6 +205,7 @@ export function Strip({ id, depth, active, onPick }: { id: string; depth: number
       style={{ '--depth': depth } as React.CSSProperties}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onPick}
+      onMouseEnter={onHover}
       title={task.text}
     >
       <span className={`strip w-${weight}`} style={{ width: `calc(${w}px * var(--scale))` }} />

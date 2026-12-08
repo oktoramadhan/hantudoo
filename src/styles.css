@@ -437,7 +437,7 @@ kbd {
 
 /* ───────────── every list ───────────── */
 
-.every { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 4px 18px 0 14px; animation: calc(240ms * var(--motion)) ease-out both zoom-exit; }
+.every { --scale: 1; flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 4px 18px 0 14px; animation: calc(240ms * var(--motion)) ease-out both zoom-exit; }
 .every-find {
   border: 0;
   outline: 0;
@@ -448,8 +448,11 @@ kbd {
   caret-color: var(--accent);
 }
 .every-find::placeholder { color: var(--dim); }
-.every-columns { flex: 1; display: flex; gap: 24px; overflow: auto; padding: 10px 0 40px 36px; align-items: flex-start; }
-.every-col { flex: 1 1 0; min-width: 210px; max-width: 290px; --pad: 12px; }
+.every-columns { flex: 1; overflow: auto; padding: 10px 24px 40px; }
+/* Centred while the lists fit; once they don't, it starts at the left and scrolls. */
+.every-track { display: flex; gap: 24px; align-items: flex-start; width: max-content; min-width: 0; margin: 0 auto; }
+.every-col { flex: none; width: 260px; --pad: 12px; }
+.every-col h2:hover { color: var(--ink); }
 .every-col .strip-row {
   --strip-base: 0px;
   height: calc(12.5px * var(--scale));
@@ -631,28 +634,31 @@ kbd {
 .menu-layer { position: fixed; inset: 0; z-index: 45; }
 .context-menu {
   position: fixed;
-  min-width: 220px;
+  min-width: 232px;
   padding: 5px;
-  background: color-mix(in oklab, var(--panel) 95%, var(--ink));
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  animation: calc(120ms * var(--motion)) ease-out both fade;
+  background: color-mix(in oklab, var(--bg) 86%, var(--ink));
+  border: 1px solid color-mix(in oklab, var(--ink) 14%, var(--bg));
+  border-radius: 11px;
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.12);
+  animation: calc(130ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1) both menu-in;
+  transform-origin: top left;
 }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.97); } }
 .context-menu button {
   display: flex;
   justify-content: space-between;
-  gap: 24px;
+  align-items: center;
+  gap: 28px;
   width: 100%;
   text-align: left;
-  padding: 5px 14px;
-  border-radius: 6px;
-  font-size: 14.5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 1.25;
 }
-.context-menu button:hover { background: var(--accent); color: #fff; }
-.menu-keys { color: var(--faint); font-size: 13px; }
-.context-menu button:hover .menu-keys { color: rgb(255 255 255 / 0.75); }
-.context-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 6px; }
+.context-menu button:hover { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.context-menu hr { border: 0; border-top: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); margin: 5px 8px; }
+.menu-keys { color: var(--dim); font-size: 13px; letter-spacing: 0.02em; }
 
 /* ───────────── list name window ───────────── */
 
@@ -742,3 +748,47 @@ body.dragging-rows .editor textarea, body.selecting-rows .editor textarea { user
 .exit-focus kbd { margin: 0; }
 .exit-zone:hover .exit-focus { animation: none; opacity: 1; color: var(--ink); }
 @keyframes exit-hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ───────────── software update ───────────── */
+
+.update-line { font-size: 15px; line-height: 1.55; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.update-notes {
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--dim);
+  background: var(--pill);
+  border-radius: 9px;
+  padding: 10px 14px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.progress-track { height: 6px; border-radius: 3px; background: var(--pill); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width 160ms ease-out; }
+.progress-fill.is-unknown { animation: progress-slide 1.1s ease-in-out infinite; }
+@keyframes progress-slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.version-row { align-items: center; }
+.version-row .dim { color: var(--dim); font-variant-numeric: tabular-nums; }
+.update-pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  animation: calc(300ms * var(--motion)) ease-out both header-in;
+}
+.update-pill:hover { filter: brightness(1.08); }

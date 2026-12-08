@@ -4,6 +4,7 @@ import type { Filter } from '../model/types';
 import { isTauri } from '../lib/platform';
 import { act, useApp } from '../store';
 import { runMenu } from '../menu';
+import { checkForUpdate, useUpdate } from '../lib/updater';
 import { Gear } from './Icons';
 
 const FILTERS: [Filter, string][] = [
@@ -262,6 +263,24 @@ const HINT_ACTIONS: Record<string, () => void> = {
   back: () => act.everyBack(),
 };
 
+/** Shown when the quiet launch check found a newer version. */
+function UpdatePill() {
+  const version = useUpdate((s) => s.available);
+  if (!version) return null;
+  return (
+    <button
+      className="update-pill"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        act.toggleModal('update');
+        void checkForUpdate();
+      }}
+    >
+      Update to {version}
+    </button>
+  );
+}
+
 export function StatusBar({ hidden }: { hidden: boolean }) {
   const level = useApp((s) => s.ui.level);
   const doc = useApp((s) => s.doc);
@@ -286,6 +305,7 @@ export function StatusBar({ hidden }: { hidden: boolean }) {
         })}
       </div>
       <span className="spacer" />
+      <UpdatePill />
       <span className="totals">
         {st.open} open · {st.done} done
       </span>

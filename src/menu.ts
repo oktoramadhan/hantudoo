@@ -2,7 +2,8 @@
 // as a "menu" event (see build_menu in src-tauri/src/lib.rs).
 
 import { celebrate, exportList, importList } from './keys';
-import { isTauri } from './lib/platform';
+import { isTauri, readClipboard, writeClipboard } from './lib/platform';
+import { checkForUpdate } from './lib/updater';
 import { act, END, useApp } from './store';
 import type { Filter } from './model/types';
 
@@ -27,7 +28,7 @@ const FILTERS: Record<string, Filter> = {
   filter_canceled: 'canceled',
 };
 
-function openModal(m: 'settings' | 'keys' | 'about' | 'findAll') {
+function openModal(m: 'settings' | 'keys' | 'about' | 'findAll' | 'update') {
   if (get().ui.modal !== m) act.toggleModal(m);
 }
 
@@ -43,6 +44,9 @@ export async function runMenu(id: string) {
       return openModal('about');
     case 'settings':
       return openModal('settings');
+    case 'check_updates':
+      openModal('update');
+      return checkForUpdate();
 
     // file
     case 'new_list':
@@ -70,6 +74,18 @@ export async function runMenu(id: string) {
       return act.openFind();
     case 'find_all':
       return openModal('findAll');
+
+    // task: clipboard (from the right-click menu; ⌘C/⌘X/⌘V stay with the system)
+    case 'copy_tasks':
+      return writeClipboard(act.copyText(true));
+    case 'cut_tasks':
+      await writeClipboard(act.copyText(true));
+      return act.deleteRows();
+    case 'paste_tasks': {
+      const text = await readClipboard();
+      if (text.trim()) act.pasteText(text);
+      return;
+    }
 
     // task
     case 'new_task':
