@@ -287,6 +287,7 @@ fn build_menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &sep(h)?,
             &item(h, "toggle_sidebar", "Sidebar", Some("CmdOrCtrl+B"))?,
             &item(h, "toggle_status", "Status Bar", None)?,
+            &item(h, "toggle_scrollbar", "Scroll Bar", None)?,
             &item(h, "distraction", "Distraction-Free Mode", Some("Shift+CmdOrCtrl+D"))?,
             &item(h, "compact", "Compact Rows", None)?,
             &sep(h)?,

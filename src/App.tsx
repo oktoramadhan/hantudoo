@@ -29,10 +29,11 @@ function useTheme() {
     root.dataset.mode = dark ? 'dark' : 'light';
     root.dataset.palette = dark ? s.darkPalette : s.lightPalette;
     root.dataset.density = s.density;
+    root.dataset.scrollbar = s.showScrollbar ? 'shown' : 'hidden';
     root.style.setProperty('--scale', String(s.fontScale));
     root.style.setProperty('--motion', String(MOTION[s.motion]));
     root.style.colorScheme = dark ? 'dark' : 'light';
-  }, [dark, s.darkPalette, s.lightPalette, s.density, s.fontScale, s.motion]);
+  }, [dark, s.darkPalette, s.lightPalette, s.density, s.fontScale, s.motion, s.showScrollbar]);
 }
 
 function PowerCanvas() {

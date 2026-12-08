@@ -42,6 +42,7 @@ export interface Settings {
   shake: 'off' | 'normal' | 'strong';
   showSidebar: boolean;
   showStatus: boolean;
+  showScrollbar: boolean;
   fontScale: number;
 }
 
@@ -57,6 +58,7 @@ export const defaultSettings: Settings = {
   shake: 'normal',
   showSidebar: true,
   showStatus: true,
+  showScrollbar: true,
   fontScale: 1,
 };
 

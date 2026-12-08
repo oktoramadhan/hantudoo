@@ -125,6 +125,8 @@ export async function runMenu(id: string) {
       return act.setSetting('showSidebar', !settings.showSidebar);
     case 'toggle_status':
       return act.setSetting('showStatus', !settings.showStatus);
+    case 'toggle_scrollbar':
+      return act.setSetting('showScrollbar', !settings.showScrollbar);
     case 'distraction':
       return act.toggleDistraction();
     case 'compact':

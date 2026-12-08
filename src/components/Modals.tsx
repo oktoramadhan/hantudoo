@@ -111,6 +111,7 @@ function SettingsModal() {
         <div className="row-of">
           <Toggle checked={s.showSidebar} onChange={set('showSidebar')} label="Sidebar" />
           <Toggle checked={s.showStatus} onChange={set('showStatus')} label="Status bar" />
+          <Toggle checked={s.showScrollbar} onChange={set('showScrollbar')} label="Scroll bar" />
         </div>
         <span>Version</span>
         <div className="row-of version-row">
