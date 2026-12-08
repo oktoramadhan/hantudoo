@@ -279,7 +279,12 @@ kbd {
   background: var(--accent);
 }
 .cursor-glide.no-anim { transition: none; }
-.row.is-selected { background: var(--selected); }
+/* Selected rows join into one block: square inner corners, rounded outer ones. */
+.row.is-selected { background: var(--current); border-radius: 0; }
+.row.is-selected:not(.is-selected + .is-selected) { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.row.is-selected:not(:has(+ .is-selected)) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+/* While selecting, the block is the highlight; the glide keeps only its purple bar. */
+.cursor-glide.is-selecting { background: transparent; }
 .guide {
   position: absolute;
   top: 0;

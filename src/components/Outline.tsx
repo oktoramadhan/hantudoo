@@ -26,7 +26,7 @@ function FindBar() {
  * One highlight for the cursor row that glides to the new row, instead of each
  * row switching its own background on and off.
  */
-function CursorGlide({ cursor, version }: { cursor: string | null; version: unknown }) {
+function CursorGlide({ cursor, version, selecting }: { cursor: string | null; version: unknown; selecting: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
 
@@ -58,7 +58,7 @@ function CursorGlide({ cursor, version }: { cursor: string | null; version: unkn
     return () => ro.disconnect();
   }, [cursor, version]);
 
-  return <div ref={ref} className="cursor-glide" aria-hidden />;
+  return <div ref={ref} className={`cursor-glide${selecting ? ' is-selecting' : ''}`} aria-hidden />;
 }
 
 export function Outline() {
@@ -79,7 +79,7 @@ export function Outline() {
         key={`${ui.listId}:${ui.level}:${ui.frameId ?? ''}`}
         className={`outline level-${ui.level} zoom-${ui.zoomDir}`}
       >
-        <CursorGlide cursor={ui.cursor} version={rows} />
+        <CursorGlide cursor={ui.cursor} version={rows} selecting={selected.size > 0} />
         {ui.findOpen && <FindBar />}
         {(ui.filter !== 'all' || ui.tag) && (
           <div className="filter-note">
