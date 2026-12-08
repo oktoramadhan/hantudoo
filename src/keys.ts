@@ -58,10 +58,10 @@ export function handleKeyDown(e: KeyboardEvent) {
     e.stopPropagation();
   };
 
-  // The list right-click menu takes the keyboard while open; Esc closes it.
-  if (ui.listMenu) {
+  // A right-click menu takes the keyboard while open; Esc closes it.
+  if (ui.listMenu || ui.taskMenu) {
     stop();
-    if (key === 'Escape') act.closeListMenu();
+    if (key === 'Escape') (ui.listMenu ? act.closeListMenu() : act.closeTaskMenu());
     return;
   }
 

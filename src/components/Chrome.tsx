@@ -3,6 +3,7 @@ import { allStats, listStats, listTags } from '../model/doc';
 import type { Filter } from '../model/types';
 import { isTauri } from '../lib/platform';
 import { act, useApp } from '../store';
+import { runMenu } from '../menu';
 import { Gear } from './Icons';
 
 const FILTERS: [Filter, string][] = [
@@ -245,6 +246,22 @@ const HINTS: Record<string, [string, string][]> = {
   ],
 };
 
+/** Status-bar hints double as buttons for mouse users. */
+const HINT_ACTIONS: Record<string, () => void> = {
+  'new task': () => void runMenu('new_task'),
+  done: () => void runMenu('done'),
+  indent: () => void runMenu('indent'),
+  outdent: () => void runMenu('outdent'),
+  fold: () => void runMenu('fold'),
+  frame: () => act.zoomIn(),
+  list: () => act.zoomIn(),
+  out: () => act.zoomOut(),
+  'every list': () => act.zoomOut(),
+  find: () => act.openFind(),
+  open: () => act.everyOpen(),
+  back: () => act.everyBack(),
+};
+
 export function StatusBar({ hidden }: { hidden: boolean }) {
   const level = useApp((s) => s.ui.level);
   const doc = useApp((s) => s.doc);
@@ -253,12 +270,20 @@ export function StatusBar({ hidden }: { hidden: boolean }) {
   return (
     <footer className={`statusbar${hidden ? ' is-hidden' : ''}`} aria-hidden={hidden} inert={hidden}>
       <div className="hints">
-        {HINTS[level].map(([k, label]) => (
-          <span key={k + label} className="hint">
-            <Kbd>{k}</Kbd>
-            {label}
-          </span>
-        ))}
+        {HINTS[level].map(([k, label]) => {
+          const run = HINT_ACTIONS[label];
+          return run ? (
+            <button key={k + label} className="hint as-button" onMouseDown={(e) => e.preventDefault()} onClick={run}>
+              <Kbd>{k}</Kbd>
+              {label}
+            </button>
+          ) : (
+            <span key={k + label} className="hint">
+              <Kbd>{k}</Kbd>
+              {label}
+            </span>
+          );
+        })}
       </div>
       <span className="spacer" />
       <span className="totals">

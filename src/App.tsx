@@ -1,13 +1,15 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Sidebar, StatusBar, TabsBar, TitleBar } from './components/Chrome';
 import { EveryList } from './components/EveryList';
-import { ListMenu, Modals } from './components/Modals';
+import { ListMenu, Modals, TaskMenu } from './components/Modals';
 import { Outline } from './components/Outline';
 import { handleCopy, handleCut, handleKeyDown, handlePaste } from './keys';
 import { listenToMenu } from './menu';
 import { isTauri } from './lib/platform';
 import { attachCanvas, resize } from './lib/power';
-import { init, useApp } from './store';
+import { attachTextZoom } from './lib/zoomGesture';
+import { EASE, MOVE_MS } from './lib/flip';
+import { act, init, useApp } from './store';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const subscribeDark = (cb: () => void) => {
@@ -61,7 +63,9 @@ export default function App() {
     document.addEventListener('copy', handleCopy);
     document.addEventListener('cut', handleCut);
     document.addEventListener('paste', handlePaste);
+    const stopZoom = attachTextZoom();
     return () => {
+      stopZoom();
       window.removeEventListener('keydown', handleKeyDown, true);
       document.removeEventListener('copy', handleCopy);
       document.removeEventListener('cut', handleCut);
@@ -71,6 +75,24 @@ export default function App() {
     };
   }, []);
 
+  // Switching Zoom ↔ Tabs (or entering Go to List / distraction-free) changes the
+  // header's height; the content slides from where it was instead of jumping.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const lastTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
+    if (lastTop.current !== null && m > 0 && Math.abs(lastTop.current - top) > 1) {
+      el.animate([{ transform: `translateY(${lastTop.current - top}px)` }, { transform: 'none' }], {
+        duration: MOVE_MS * 1.15 * m,
+        easing: EASE,
+      });
+    }
+    lastTop.current = top;
+  }, [loaded, layout, distraction, goTo]);
+
   if (!loaded) return <div className="app" />;
 
   // Hidden panels stay mounted so they can slide away instead of vanishing.
@@ -79,13 +101,21 @@ export default function App() {
   return (
     <div id="app-root" className={`app layout-${layout}${distraction ? ' distraction' : ''}${isTauri ? ' native' : ''}`}>
       {layout === 'zoom' ? <TitleBar /> : <TabsBar />}
-      <div className="body">
+      <div className="body" ref={bodyRef}>
         <Sidebar hidden={sidebarHidden} />
         <main className="content">{level === 'every' ? <EveryList /> : <Outline />}</main>
       </div>
       <StatusBar hidden={statusHidden} />
       <Modals />
       <ListMenu />
+      <TaskMenu />
+      {distraction && (
+        <div className="exit-zone">
+          <button className="exit-focus" onClick={() => act.toggleDistraction()}>
+            Exit distraction-free <kbd>⇧⌘D</kbd> <kbd>Esc</kbd>
+          </button>
+        </div>
+      )}
       <PowerCanvas />
     </div>
   );

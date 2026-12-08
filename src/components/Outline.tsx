@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFlip } from '../lib/flip';
+import { ancestors } from '../model/doc';
 import { act, rowsOf, selectedIds, useApp } from '../store';
 import { Row, Strip } from './Row';
 
@@ -114,6 +115,82 @@ export function Outline() {
   );
 }
 
+/** In a framed task: the path back out, one click per level. */
+function Crumbs({ frameId }: { frameId: string }) {
+  const doc = useApp((s) => s.doc);
+  const listName = useApp((s) => s.doc.lists[s.ui.listId]?.name ?? '');
+  if (!doc.tasks[frameId]) return null;
+  const path = ancestors(doc, frameId).reverse();
+  return (
+    <nav className="crumbs" aria-label="Zoom out to">
+      <button onMouseDown={(e) => e.preventDefault()} onClick={() => act.frameAt(null)}>
+        {listName}
+      </button>
+      {path.map((id) => (
+        <span key={id}>
+          <span className="crumb-sep">›</span>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => act.frameAt(id)}>
+            {doc.tasks[id].text || 'Untitled'}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+const rowAt = (x: number, y: number) =>
+  document.elementFromPoint(x, y)?.closest<HTMLElement>('.outline .row[data-row]')?.dataset.row ?? null;
+
+/** Mouse on rows: shift-click and drag-across select rows; right-click opens the task menu. */
+function useRowMouse() {
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button')) return;
+    const start = target.closest<HTMLElement>('.row[data-row]')?.dataset.row;
+    if (!start) return;
+    const { ui } = useApp.getState();
+
+    if (e.shiftKey && ui.cursor) {
+      e.preventDefault();
+      act.selectRange(ui.anchor ?? ui.cursor, start);
+      return;
+    }
+
+    // Dragging from one row into another turns the text selection into a row selection.
+    let last = start;
+    const move = (ev: MouseEvent) => {
+      if (!(ev.buttons & 1)) return up();
+      const over = rowAt(ev.clientX, ev.clientY);
+      if (!over || over === last) return;
+      last = over;
+      if (over === start && !useApp.getState().ui.anchor) return;
+      window.getSelection()?.removeAllRanges();
+      document.body.classList.add('selecting-rows');
+      act.selectRange(start, over);
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      document.body.classList.remove('selecting-rows');
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  const onContextMenu = (e: React.MouseEvent) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.row[data-row]')?.dataset.row;
+    if (!id) return;
+    // With text highlighted, keep the system menu (Copy, Paste, Look Up…).
+    const ta = (e.target as HTMLElement).closest('.row')?.querySelector('textarea');
+    if (ta && ta.selectionStart !== ta.selectionEnd && document.activeElement === ta) return;
+    e.preventDefault();
+    act.openTaskMenu(id, e.clientX, e.clientY);
+  };
+
+  return { onMouseDown, onContextMenu };
+}
+
 function OutlineBody() {
   const doc = useApp((s) => s.doc);
   const ui = useApp((s) => s.ui);
@@ -130,9 +207,10 @@ function OutlineBody() {
   const filtered = ui.filter !== 'all' || ui.tag || (ui.findOpen && ui.find);
   const list = doc.lists[ui.listId];
   useFlip(bodyRef, ghostRef, rows, `${scale}:${density}`);
+  const mouse = useRowMouse();
 
   return (
-    <div ref={bodyRef} className={`outline level-${ui.level} zoom-${ui.zoomDir}`}>
+    <div ref={bodyRef} className={`outline level-${ui.level} zoom-${ui.zoomDir}`} {...mouse}>
         <div ref={ghostRef} className="flip-layer" aria-hidden />
         <CursorGlide
           cursor={ui.cursor}
@@ -140,6 +218,7 @@ function OutlineBody() {
           selecting={selected.size > 0}
           follow={`${ui.distraction}:${scale}:${density}`}
         />
+        {ui.level === 'frame' && ui.frameId && <Crumbs frameId={ui.frameId} />}
         {ui.findOpen && <FindBar />}
         {(ui.filter !== 'all' || ui.tag) && (
           <div className="filter-note">
@@ -162,7 +241,12 @@ function OutlineBody() {
             <Row key={r.id} row={r} selected={selected.has(r.id)} />
           ),
         )}
-        <div className="outline-tail" onClick={() => act.refocus()} />
+        <div
+          className="outline-tail"
+          title="Double-click to add a task"
+          onClick={() => act.refocus()}
+          onDoubleClick={() => act.appendTask()}
+        />
     </div>
   );
 }

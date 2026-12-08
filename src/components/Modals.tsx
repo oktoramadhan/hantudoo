@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dataLocation } from '../lib/platform';
 import { exportList, importList } from '../keys';
-import { confirmDelete } from '../menu';
+import { confirmDelete, runMenu } from '../menu';
 import { act, type PaletteId, type Settings, useApp } from '../store';
 import { Kbd } from './Chrome';
 
@@ -88,6 +88,18 @@ function SettingsModal() {
         <Segmented value={s.layout} onChange={set('layout')} options={[['zoom', 'Zoom'], ['tabs', 'Tabs']]} />
         <span>Density</span>
         <Segmented value={s.density} onChange={set('density')} options={[['normal', 'Normal'], ['compact', 'Compact']]} />
+        <span>Text size</span>
+        <div className="stepper">
+          <button aria-label="Smaller list text" onClick={() => act.bumpScale(-1)}>
+            A−
+          </button>
+          <button className="stepper-value" title="Actual size" onClick={() => act.setSetting('fontScale', 1)}>
+            {Math.round(s.fontScale * 100)}%
+          </button>
+          <button aria-label="Larger list text" onClick={() => act.bumpScale(1)}>
+            A+
+          </button>
+        </div>
         <span>Distraction-free</span>
         <Toggle checked={s.keepCentered} onChange={set('keepCentered')} label="Keep current task centered" />
         <span>Power mode</span>
@@ -330,45 +342,101 @@ function ListNameModal() {
   );
 }
 
+type MenuItem = { label: string; keys?: string; run: () => void } | 'sep';
+
+/** A right-click menu at a point, kept inside the window. */
+function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+  const height = items.reduce((h, it) => h + (it === 'sep' ? 11 : 30), 12);
+  const left = Math.max(8, Math.min(x, window.innerWidth - 250));
+  const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+  return (
+    <div
+      className="menu-layer"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="context-menu" role="menu" style={{ left, top }}>
+        {items.map((it, i) =>
+          it === 'sep' ? (
+            <hr key={i} />
+          ) : (
+            <button
+              key={i}
+              role="menuitem"
+              onClick={() => {
+                onClose();
+                it.run();
+              }}
+            >
+              <span>{it.label}</span>
+              {it.keys && <span className="menu-keys">{it.keys}</span>}
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Right-click menu for a list: rename, export, delete. */
 export function ListMenu() {
   const menu = useApp((s) => s.ui.listMenu);
   const name = useApp((s) => (s.ui.listMenu ? (s.doc.lists[s.ui.listMenu.id]?.name ?? '') : ''));
   if (!menu) return null;
-  const run = (fn: () => void) => () => {
-    act.closeListMenu();
-    fn();
-  };
-  // Keep the menu inside the window.
-  const x = Math.min(menu.x, window.innerWidth - 240);
-  const y = Math.min(menu.y, window.innerHeight - 150);
   return (
-    <div
-      className="menu-layer"
-      onMouseDown={(e) => e.target === e.currentTarget && act.closeListMenu()}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        act.closeListMenu();
-      }}
-    >
-      <div className="context-menu" role="menu" style={{ left: x, top: y }}>
-        <button role="menuitem" onClick={run(() => act.startRename(menu.id))}>
-          Rename list…
-        </button>
-        <button role="menuitem" onClick={run(() => void exportList(menu.id))}>
-          Export list…
-        </button>
-        <hr />
-        <button
-          role="menuitem"
-          onClick={run(async () => {
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      onClose={() => act.closeListMenu()}
+      items={[
+        { label: 'Rename list…', run: () => act.startRename(menu.id) },
+        { label: 'Export list…', run: () => void exportList(menu.id) },
+        'sep',
+        {
+          label: 'Delete list',
+          run: async () => {
             if (await confirmDelete(name)) act.deleteList(menu.id);
-          })}
-        >
-          Delete list
-        </button>
-      </div>
-    </div>
+          },
+        },
+      ]}
+    />
+  );
+}
+
+/** Right-click menu for a task (or the selected tasks): the Task menu, at the pointer. */
+export function TaskMenu() {
+  const menu = useApp((s) => s.ui.taskMenu);
+  const status = useApp((s) => (s.ui.taskMenu ? s.doc.tasks[s.ui.taskMenu.id]?.status : undefined));
+  const hasChildren = useApp((s) => !!(s.ui.taskMenu && s.doc.tasks[s.ui.taskMenu.id]?.children.length));
+  const many = useApp((s) => !!s.ui.anchor && s.ui.anchor !== s.ui.head);
+  if (!menu || !status) return null;
+  const run = (id: string) => () => void runMenu(id);
+  return (
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      onClose={() => act.closeTaskMenu()}
+      items={[
+        { label: 'New task below', keys: '↩', run: run('new_task') },
+        { label: 'New child task', keys: '⌃↩', run: run('new_child') },
+        'sep',
+        { label: status === 'done' ? 'Mark as open' : many ? 'Mark done' : 'Done', keys: '⌘↩', run: run('done') },
+        { label: status === 'canceled' ? 'Mark as open' : 'Canceled', keys: '⇧⌘↩', run: run('canceled') },
+        'sep',
+        { label: 'Indent', keys: 'Tab', run: run('indent') },
+        { label: 'Outdent', keys: '⇧Tab', run: run('outdent') },
+        { label: 'Move up', keys: '⇧⌘↑', run: run('move_up') },
+        { label: 'Move down', keys: '⇧⌘↓', run: run('move_down') },
+        'sep',
+        ...(hasChildren ? [{ label: 'Fold or unfold', keys: '⌘.', run: run('fold') } as MenuItem] : []),
+        { label: 'Zoom in', keys: '⌘↓', run: () => act.zoomIn() },
+        { label: 'Duplicate', keys: '⌘D', run: run('duplicate') },
+        { label: many ? 'Delete tasks' : 'Delete', keys: '⌘⌫', run: run('delete') },
+      ]}
+    />
   );
 }
 

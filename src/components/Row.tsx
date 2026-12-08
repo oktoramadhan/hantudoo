@@ -3,6 +3,7 @@ import { childProgress, descendants } from '../model/doc';
 import type { Row as RowT } from '../model/rows';
 import { celebrate } from '../keys';
 import { caretPoint, shake, spark } from '../lib/power';
+import { pressCheck } from '../lib/dragRows';
 import { openUrl, isMac } from '../lib/platform';
 import { act, useApp } from '../store';
 import { Check, Chevron } from './Icons';
@@ -108,12 +109,13 @@ export const Row = memo(function Row({ row, selected }: Props) {
     else if (hit?.tag) act.setTag(hit.tag);
   };
 
-  const toggle = (e: React.MouseEvent) => {
-    e.preventDefault();
-    act.focusFromClick(id);
-    celebrate(act.toggleStatus(e.altKey || e.shiftKey ? 'canceled' : 'done', [id]));
-    act.refocus();
-  };
+  // Click the circle: done (⌥/⇧-click: canceled). Drag it: move the task.
+  const onCheckDown = (e: React.PointerEvent<HTMLButtonElement>) =>
+    pressCheck(e, id, (alt) => {
+      act.focusFromClick(id);
+      celebrate(act.toggleStatus(alt ? 'canceled' : 'done', [id]));
+      act.refocus();
+    });
 
   const cls = [
     'row',
@@ -138,11 +140,11 @@ export const Row = memo(function Row({ row, selected }: Props) {
         aria-label={task.folded ? 'Unfold' : 'Fold'}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => task.children.length && act.toggleFold(id)}
-        style={{ visibility: task.children.length ? 'visible' : 'hidden' }}
+        data-shown={task.children.length > 0}
       >
         <Chevron open={!task.folded} />
       </button>
-      <button ref={checkRef} className="check" tabIndex={-1} data-check={id} aria-label="Toggle done" onMouseDown={toggle}>
+      <button ref={checkRef} className="check" tabIndex={-1} data-check={id} aria-label="Toggle done, or drag to move" onPointerDown={onCheckDown} onMouseDown={(e) => e.preventDefault()}>
         <Check status={task.status} />
       </button>
       <div className="editor">
@@ -165,11 +167,16 @@ export const Row = memo(function Row({ row, selected }: Props) {
             applied.current = useApp.getState().ui.focusTick;
             act.focusFromClick(id);
           }}
-          onMouseDown={() => act.focusFromClick(id)}
+          onMouseDown={(e) => {
+            // Shift-click extends the row selection (handled by the outline), so leave it be.
+            if (!e.shiftKey) act.focusFromClick(id);
+          }}
           onClick={onClick}
         />
       </div>
-      <span className="progress">{progress}</span>
+      <span className="progress" data-shown={progress !== ''}>
+        {progress}
+      </span>
     </div>
   );
 });

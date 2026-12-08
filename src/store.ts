@@ -6,6 +6,7 @@ import {
   createList,
   createTask,
   descendants,
+  detach,
   indent,
   moveDown,
   moveUp,
@@ -80,6 +81,8 @@ export interface UI {
   renaming: string | null;
   /** The right-click menu for a list, at a point in the window. */
   listMenu: { id: string; x: number; y: number } | null;
+  /** The right-click menu for a task row. */
+  taskMenu: { id: string; x: number; y: number } | null;
   lastCursor: Record<string, string>;
 }
 
@@ -120,6 +123,7 @@ const initialUI: UI = {
   every: { list: 0, task: 0, query: '', from: 'outline', picker: false },
   renaming: null,
   listMenu: null,
+  taskMenu: null,
   lastCursor: {},
 };
 
@@ -457,6 +461,28 @@ export const act = {
       const n = createTask(d, t.list, id);
       place(d, n.id, id, t.list, t.children.length);
       if (ui.level === 'outline') ui.level = 'list';
+      ui.anchor = ui.head = null;
+      focus(ui, n.id, 0);
+    });
+  },
+  /** Double-click below the list: a new task at the end (of the framed task, when framed). */
+  appendTask() {
+    commit((d, ui) => {
+      const list = d.lists[ui.listId];
+      if (!list) return;
+      const parent = ui.level === 'frame' && ui.frameId && d.tasks[ui.frameId] ? ui.frameId : null;
+      const arr = parent ? d.tasks[parent].children : list.children;
+      const last = arr[arr.length - 1];
+      // Reuse a trailing empty task instead of stacking blanks.
+      if (last && !d.tasks[last].text && !d.tasks[last].children.length) {
+        focus(ui, last, 0);
+        return;
+      }
+      const n = createTask(d, list.id, parent);
+      place(d, n.id, parent, list.id, arr.length);
+      if (parent) d.tasks[parent].folded = false;
+      ui.filter = 'all';
+      ui.tag = null;
       ui.anchor = ui.head = null;
       focus(ui, n.id, 0);
     });
@@ -810,6 +836,72 @@ export const act = {
       ui.renaming = null;
       ui.modal = null;
       ui.focusTick++;
+    });
+  },
+  openTaskMenu(id: string, x: number, y: number) {
+    setUI((ui, doc) => {
+      // Right-clicking outside the selection makes that row the one the menu acts on.
+      if (!selectedIds(doc, ui).includes(id)) {
+        ui.anchor = ui.head = null;
+        focus(ui, id, ui.cursor === id ? ui.caret : END);
+      }
+      ui.taskMenu = { id, x, y };
+    });
+  },
+  closeTaskMenu() {
+    setUI((ui) => {
+      ui.taskMenu = null;
+      ui.focusTick++;
+    });
+  },
+  /** Mouse selection: rows from `anchor` to `head` (shift-click, or dragging across rows). */
+  selectRange(anchor: string, head: string) {
+    setUI((ui) => {
+      ui.anchor = anchor;
+      ui.head = head;
+      focus(ui, head, END);
+    });
+  },
+  /** Breadcrumbs: frame an ancestor, or null for the whole list. */
+  frameAt(id: string | null) {
+    setUI((ui, doc) => {
+      ui.zoomDir = 'out';
+      ui.anchor = ui.head = null;
+      if (id && doc.tasks[id]) {
+        ui.level = 'frame';
+        ui.frameId = id;
+      } else {
+        ui.level = 'list';
+        ui.frameId = null;
+      }
+      focus(ui, ui.cursor, ui.caret);
+    });
+  },
+  /** Drag and drop: move rows before/after a task, or in as its first child. */
+  moveTo(ids: string[], target: string, where: 'before' | 'after' | 'child') {
+    commit((d, ui) => {
+      if (!d.tasks[target]) return;
+      const roots = rootsOf(d, ids).filter((id) => d.tasks[id]);
+      // Never drop a branch into itself.
+      const inside = new Set(roots.flatMap((id) => [id, ...descendants(d, id)]));
+      if (inside.has(target) || !roots.length) return;
+      if (ui.level === 'frame' && target === ui.frameId) where = 'child';
+      for (const id of roots) detach(d, id);
+      const t = d.tasks[target];
+      let parent: string | null;
+      let index: number;
+      if (where === 'child') {
+        t.folded = false;
+        parent = t.id;
+        index = 0;
+      } else {
+        parent = t.parent;
+        index = siblingsOf(d, target).indexOf(target) + (where === 'after' ? 1 : 0);
+      }
+      roots.forEach((id, i) => place(d, id, parent, t.list, index + i));
+      if (ui.level === 'outline' && parent) ui.level = 'list';
+      ui.anchor = ui.head = null;
+      focus(ui, roots[0], END);
     });
   },
   openListMenu(id: string, x: number, y: number) {

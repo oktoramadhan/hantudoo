@@ -265,7 +265,10 @@ kbd {
     padding calc(200ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1);
 }
 .mirror { transition: color calc(200ms * var(--motion)); }
-.fold svg { transition: transform calc(180ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1); }
+.fold svg { transition: transform calc(220ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* A task that gains its first child: arrow and count fade in instead of popping. */
+.fold, .progress { transition: opacity calc(220ms * var(--motion)); }
+.fold[data-shown='false'], .progress[data-shown='false'] { opacity: 0; pointer-events: none; }
 /* The cursor highlight is one element that glides between rows (see CursorGlide). */
 .outline { position: relative; }
 .cursor-glide {
@@ -278,9 +281,9 @@ kbd {
   opacity: 0;
   will-change: transform, height;
   transition:
-    transform calc(170ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
-    height calc(170ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
-    width calc(170ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
+    transform calc(260ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1),
+    height calc(260ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1),
+    width calc(260ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity calc(120ms * var(--motion));
 }
 .cursor-glide::before {
@@ -637,7 +640,9 @@ kbd {
   animation: calc(120ms * var(--motion)) ease-out both fade;
 }
 .context-menu button {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
   width: 100%;
   text-align: left;
   padding: 5px 14px;
@@ -645,6 +650,8 @@ kbd {
   font-size: 14.5px;
 }
 .context-menu button:hover { background: var(--accent); color: #fff; }
+.menu-keys { color: var(--faint); font-size: 13px; }
+.context-menu button:hover .menu-keys { color: rgb(255 255 255 / 0.75); }
 .context-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 6px; }
 
 /* ───────────── list name window ───────────── */
@@ -666,3 +673,72 @@ kbd {
 .btn.primary:disabled:hover { background: var(--ink); }
 
 .editor textarea::placeholder { color: var(--faint); opacity: 1; }
+
+/* ───────────── mouse ───────────── */
+
+/* A soft hover so rows read as clickable. */
+.row:hover:not(.is-selected) { background: var(--hover); }
+.row.is-headline:hover { background: transparent; }
+.check { cursor: pointer; }
+.check:active { cursor: grabbing; }
+
+/* Dragging tasks by their circle. */
+.row.is-dragging { opacity: 0.35; }
+.drop-line {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 25%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: top 70ms ease-out, left 70ms ease-out, width 70ms ease-out, opacity 100ms;
+  z-index: 3;
+}
+.drop-line::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+}
+body.dragging-rows, body.dragging-rows * { cursor: grabbing !important; }
+body.dragging-rows .editor textarea, body.selecting-rows .editor textarea { user-select: none; -webkit-user-select: none; }
+
+/* Breadcrumbs above a framed task. */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 6px 0 2px calc(var(--pad) + var(--fold)); font-size: 13.5px; color: var(--dim); }
+.crumbs button { padding: 2px 6px; border-radius: 6px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs button:hover { background: var(--hover); color: var(--ink); }
+.crumb-sep { color: var(--faint); margin: 0 1px; }
+
+/* Settings: text size. */
+.stepper { display: inline-flex; align-items: center; padding: 3px; border-radius: 10px; background: var(--hover); border: 1px solid var(--line); }
+.stepper button { padding: 4px 12px; border-radius: 7px; font-size: 14px; color: var(--dim); }
+.stepper button:hover { background: var(--bg); color: var(--ink); }
+.stepper-value { min-width: 58px; font-variant-numeric: tabular-nums; color: var(--ink) !important; }
+
+/* Status-bar hints are buttons too. */
+.statusbar .hint.as-button { border-radius: 6px; padding-right: 4px; }
+.statusbar .hint.as-button:hover { background: var(--hover); color: var(--ink); }
+
+/* Distraction-free: a way out that fades back after a moment, and returns on hover. */
+.exit-zone { position: fixed; top: 0; right: 0; width: 320px; height: 56px; display: flex; align-items: center; justify-content: flex-end; padding-right: 14px; z-index: 30; }
+.exit-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  animation: exit-hint calc(3200ms * max(var(--motion), 0.3)) ease forwards;
+}
+.exit-focus kbd { margin: 0; }
+.exit-zone:hover .exit-focus { animation: none; opacity: 1; color: var(--ink); }
+@keyframes exit-hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

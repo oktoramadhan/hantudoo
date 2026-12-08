@@ -12,7 +12,9 @@ interface Box {
   el: HTMLElement;
 }
 
-const EASE = 'cubic-bezier(0.22, 0.9, 0.25, 1)';
+/** One curve for every moving part (rows, the cursor highlight, new rows), so they travel together. */
+export const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+export const MOVE_MS = 260;
 
 function motion(): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
@@ -64,11 +66,18 @@ export function useFlip(
     prev.current = next;
     if (!old || m === 0) return;
 
-    const duration = 200 * m;
+    const duration = MOVE_MS * m;
     for (const [id, n] of next) {
       const o = old.get(id);
       if (!o) {
-        n.el.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration, easing: EASE });
+        // New rows unfold downward out of the row above, rather than popping in.
+        n.el.animate(
+          [
+            { opacity: 0, transform: 'translateY(-10px)', clipPath: 'inset(0 0 100% 0)' },
+            { opacity: 1, transform: 'none', clipPath: 'inset(0 0 0 0)' },
+          ],
+          { duration: duration * 1.1, easing: EASE },
+        );
         continue;
       }
       const dx = o.left - n.left;
