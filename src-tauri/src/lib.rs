@@ -310,7 +310,10 @@ fn build_menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
         h,
         "Help",
         true,
-        &[&item(h, "shortcuts", "Keyboard Shortcuts", Some("CmdOrCtrl+K"))?],
+        &[
+            &item(h, "welcome", "Welcome Guide", None)?,
+            &item(h, "shortcuts", "Keyboard Shortcuts", Some("CmdOrCtrl+K"))?,
+        ],
     )?;
     #[cfg(target_os = "macos")]
     help_menu.set_as_help_menu_for_nsapp()?;

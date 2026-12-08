@@ -137,8 +137,17 @@ function SettingsModal() {
         </div>
       </div>
       <footer className="modal-foot">
+        <button
+          className="btn"
+          onClick={() => {
+            act.closeModal();
+            act.openWelcome();
+          }}
+        >
+          Welcome guide
+        </button>
         <button className="btn" onClick={() => act.toggleModal('about')}>
-          About Hantudoo
+          About
         </button>
         <button className="btn" onClick={() => act.toggleModal('keys')}>
           All keys

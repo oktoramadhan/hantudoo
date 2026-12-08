@@ -17,7 +17,7 @@ import {
   siblingsOf,
 } from './model/doc';
 import { buildRows, mapRows, navRows, type Query, type Row } from './model/rows';
-import { seedDoc } from './model/seed';
+import { addListFrom, seedDoc, WELCOME, WELCOME_NAME } from './model/seed';
 import { insertNodes, parseTodo, serializeItems, serializeTodo, toNodes } from './model/todo';
 import type { Doc, Filter, Level, Status } from './model/types';
 import { loadDoc, saveDoc } from './lib/platform';
@@ -802,6 +802,21 @@ export const act = {
     const order = doc.listOrder;
     const i = order.indexOf(ui.listId);
     act.switchList(order[(i + dir + order.length) % order.length]);
+  },
+  /** Help › Welcome Guide: open the Welcome list, or bring back a fresh copy. */
+  openWelcome() {
+    const existing = get().doc.listOrder.find((id) => get().doc.lists[id].name === WELCOME_NAME);
+    if (existing) return act.switchList(existing);
+    commit((d, ui) => {
+      const id = addListFrom(d, WELCOME, 0);
+      ui.listId = id;
+      ui.level = 'list';
+      ui.frameId = null;
+      ui.filter = 'all';
+      ui.tag = null;
+      ui.anchor = ui.head = null;
+      focus(ui, d.lists[id].children[0] ?? null, END);
+    });
   },
   /** Opens the name window to create a list. */
   newList() {

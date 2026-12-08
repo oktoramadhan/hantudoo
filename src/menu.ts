@@ -145,6 +145,8 @@ export async function runMenu(id: string) {
       return act.goToList();
 
     // help
+    case 'welcome':
+      return act.openWelcome();
     case 'shortcuts':
       return openModal('keys');
   }
