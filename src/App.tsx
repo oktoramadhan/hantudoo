@@ -5,7 +5,7 @@ import { ListMenu, Modals, TaskMenu } from './components/Modals';
 import { Outline } from './components/Outline';
 import { handleCopy, handleCut, handleKeyDown, handlePaste } from './keys';
 import { listenToMenu } from './menu';
-import { isTauri } from './lib/platform';
+import { isNativeMac, keyLabel } from './lib/platform';
 import { attachCanvas, resize } from './lib/power';
 import { attachTextZoom } from './lib/zoomGesture';
 import { checkQuietlySoon } from './lib/updater';
@@ -105,7 +105,7 @@ export default function App() {
   const sidebarHidden = layout !== 'zoom' || !showSidebar || distraction;
   const statusHidden = !showStatus || distraction;
   return (
-    <div id="app-root" className={`app layout-${layout}${distraction ? ' distraction' : ''}${isTauri ? ' native' : ''}`}>
+    <div id="app-root" className={`app layout-${layout}${distraction ? ' distraction' : ''}${isNativeMac ? ' native' : ''}`}>
       {layout === 'zoom' ? <TitleBar /> : <TabsBar />}
       <div className="body" ref={bodyRef}>
         <Sidebar hidden={sidebarHidden} />
@@ -118,7 +118,7 @@ export default function App() {
       {distraction && (
         <div className="exit-zone">
           <button className="exit-focus" onClick={() => act.toggleDistraction()}>
-            Exit distraction-free <kbd>⇧⌘D</kbd> <kbd>Esc</kbd>
+            Exit distraction-free <kbd>{keyLabel('⇧⌘D')}</kbd> <kbd>Esc</kbd>
           </button>
         </div>
       )}

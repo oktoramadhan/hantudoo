@@ -2,6 +2,7 @@ use std::{fs, path::PathBuf, sync::Mutex};
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     AppHandle, Emitter, Manager, State, Wry,
@@ -201,6 +202,14 @@ fn data_location() -> String {
     db_path().to_string_lossy().to_string()
 }
 
+/// Opens the folder with the daily backups in Finder, Explorer or the file manager.
+#[tauri::command]
+fn reveal_backups(app: AppHandle) {
+    let dir = data_dir().join("backups");
+    let _ = fs::create_dir_all(&dir);
+    let _ = app.opener().reveal_item_in_dir(&dir);
+}
+
 fn item(h: &AppHandle, id: &str, text: &str, accel: Option<&str>) -> tauri::Result<MenuItem<Wry>> {
     MenuItem::with_id(h, id, text, true, accel)
 }
@@ -212,6 +221,7 @@ fn sep(h: &AppHandle) -> tauri::Result<PredefinedMenuItem<Wry>> {
 /// The native menu bar. Each custom item's id is sent to the page as a "menu"
 /// event. Shortcuts here match the page's own: the page handles a key first and
 /// the menu only runs it when the page lets the key through (or on a click).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn build_menu(h: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let app_menu = Submenu::with_items(
         h,
@@ -338,16 +348,19 @@ pub fn run() {
             let conn = open_db()?;
             app.manage(Db(Mutex::new(conn)));
 
-            let menu = build_menu(app.handle())?;
-            app.set_menu(menu)?;
+            // The menu bar is Mac-only. On Windows and Linux it would sit inside the
+            // window and repeat what the keyboard shortcuts and Settings already do.
+            #[cfg(target_os = "macos")]
+            {
+                let menu = build_menu(app.handle())?;
+                app.set_menu(menu)?;
+            }
             Ok(())
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
             if id == "reveal_backups" {
-                let dir = data_dir().join("backups");
-                let _ = fs::create_dir_all(&dir);
-                let _ = app.opener().reveal_item_in_dir(&dir);
+                reveal_backups(app.clone());
             } else {
                 // Everything else is an app action; the page runs it.
                 let _ = app.emit("menu", id);
@@ -358,7 +371,8 @@ pub fn run() {
             save_snapshot,
             read_text_file,
             write_text_file,
-            data_location
+            data_location,
+            reveal_backups
         ])
         .run(tauri::generate_context!())
         .expect("error while running Hantudoo");

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { dataLocation } from '../lib/platform';
+import { dataLocation, isTauri, keyLabel, revealBackups } from '../lib/platform';
 import { exportList, importList } from '../keys';
 import { confirmDelete, runMenu } from '../menu';
 import { APP_VERSION, checkForUpdate, installUpdate, useUpdate } from '../lib/updater';
@@ -134,6 +134,11 @@ function SettingsModal() {
           <button className="btn" onClick={() => void exportList()}>
             Export this list
           </button>
+          {isTauri && (
+            <button className="btn" onClick={() => void revealBackups()}>
+              Show backups
+            </button>
+          )}
         </div>
       </div>
       <footer className="modal-foot">
@@ -396,7 +401,7 @@ function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: Me
               }}
             >
               <span>{it.label}</span>
-              {it.keys && <span className="menu-keys">{it.keys}</span>}
+              {it.keys && <span className="menu-keys">{keyLabel(it.keys)}</span>}
             </button>
           ),
         )}

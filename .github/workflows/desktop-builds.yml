@@ -1,0 +1,82 @@
+# Builds the Windows and Linux apps and adds them to a GitHub release.
+#
+# The Mac files are built on a Mac with `npm run release` and uploaded by hand.
+# When you publish that release, this runs by itself and adds the Windows installer
+# and the Linux files to the same release, and adds both systems to latest.json so
+# those copies can update themselves too.
+#
+# It can also be run by hand: Actions › Windows and Linux builds › Run workflow,
+# with the tag of a release that already exists (for example v1.0.4).
+#
+# One-time setup: add the update signing key as a repository secret named
+# TAURI_SIGNING_PRIVATE_KEY (Settings › Secrets and variables › Actions). It's the
+# contents of ~/.tauri/hantudoo.key, the same key the Mac build signs with.
+
+name: Windows and Linux builds
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release to add the files to (for example v1.0.4)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      # One at a time, so the two jobs don't overwrite each other's part of latest.json.
+      max-parallel: 1
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: --bundles nsis
+          - name: Linux
+            os: ubuntu-22.04
+            args: --bundles appimage,deb
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Install Linux libraries
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ env.TAG }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: ${{ matrix.args }}

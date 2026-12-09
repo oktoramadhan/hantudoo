@@ -1,14 +1,15 @@
 // The lists a brand-new install starts with: a Welcome guide that teaches the app
 // by doing, and an Example list that shows what a real list can look like.
-// Help › Welcome Guide brings the guide back any time.
+// Help › Welcome Guide (Settings › Welcome guide on Windows and Linux) brings the guide back.
 
+import { keyLabel, isMac } from '../lib/platform';
 import { createList, emptyDoc } from './doc';
 import { insertNodes, parseTodo } from './todo';
 import type { Doc } from './types';
 
 export const WELCOME_NAME = 'Welcome';
 
-export const WELCOME = `# ${WELCOME_NAME}
+const WELCOME_SRC = `# ${WELCOME_NAME}
 - [ ] Start here: this list teaches Hantudoo as you use it
     - [ ] Click any task and type to change it. Try it on this one
     - [ ] Press ↩ at the end of a task to add a new one below
@@ -34,8 +35,11 @@ export const WELCOME = `# ${WELCOME_NAME}
     - [ ] Make it yours in Settings (⌘,): light or dark, five colour palettes, two layouts
 - [ ] Make your first list with ⌘N, or the + New list button in the sidebar
 - [ ] Press ⌘K any time to see every shortcut
-- [ ] All done? Right-click Welcome in the sidebar and delete it. Help › Welcome Guide brings it back
+- [ ] All done? Right-click Welcome in the sidebar and delete it. ${isMac ? 'Help › Welcome Guide' : 'Settings › Welcome guide'} brings it back
 `;
+
+/** The guide, with key names for this system (⌘ on a Mac, Ctrl elsewhere). */
+export const WELCOME = keyLabel(WELCOME_SRC);
 
 export const EXAMPLE = `# Example: Weekend trip
 - [ ] Pack #travel

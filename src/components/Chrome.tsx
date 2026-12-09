@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { allStats, listStats, listTags, siblingsOf } from '../model/doc';
 import type { Doc, Filter } from '../model/types';
-import { isTauri } from '../lib/platform';
+import { isMac, isNativeMac, isTauri, keyLabel } from '../lib/platform';
 import { act, useApp } from '../store';
 import { runMenu } from '../menu';
 import { checkForUpdate, useUpdate } from '../lib/updater';
@@ -33,13 +33,16 @@ export function TitleBar() {
   const name = useApp((s) => s.doc.lists[s.ui.listId]?.name ?? '');
   const distraction = useApp((s) => s.ui.distraction);
   return (
-    <header className={`titlebar${isTauri ? ' native' : ''}`} data-tauri-drag-region>
+    <header className={`titlebar${isNativeMac ? ' native' : ''}`} data-tauri-drag-region>
       <div className="title" data-tauri-drag-region>
         {!distraction && (
           <>
-            <span className="app-name" data-tauri-drag-region>
-              Hantudoo —{' '}
-            </span>
+            {/* Windows and Linux already show "Hantudoo" in their own title bar. */}
+            {(isMac || !isTauri) && (
+              <span className="app-name" data-tauri-drag-region>
+                Hantudoo —{' '}
+              </span>
+            )}
             <span className="list-name" data-tauri-drag-region>
               {name}
             </span>
@@ -146,7 +149,7 @@ export function TabsBar() {
   }, [listId]);
 
   return (
-    <header className={`tabsbar${isTauri ? ' native' : ''}`} data-tauri-drag-region>
+    <header className={`tabsbar${isNativeMac ? ' native' : ''}`} data-tauri-drag-region>
       <div className="tabs-top" data-tauri-drag-region>
         <span className="brand" data-tauri-drag-region>
           Hantudoo
@@ -206,7 +209,7 @@ export function TabsBar() {
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd>{children}</kbd>;
+  return <kbd>{typeof children === 'string' ? keyLabel(children) : children}</kbd>;
 }
 
 /**

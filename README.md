@@ -1,10 +1,13 @@
 # Hantudoo
 
-A keyboard-first outliner for tasks. A macOS desktop app built with Tauri 2 + React.
+A keyboard-first outliner for tasks. A desktop app for macOS, Windows and Linux, built with Tauri 2 + React.
 
 ## Install
 
-Requires a Mac with Apple Silicon (M1 or later).
+Get the file for your system from the
+[latest release](https://github.com/oktoramadhan/hantudoo/releases/latest).
+
+### Mac (Apple Silicon, M1 or later)
 
 **Easiest: one line in Terminal.** Open Terminal (⌘ Space, type "Terminal"), paste this, press Return:
 
@@ -24,6 +27,29 @@ Hantudoo into Applications. The first time you open it, macOS may say it can't v
 3. Scroll down and click **Open Anyway** next to "Hantudoo was blocked", then **Open**.
 
 You only do this once. After that, Hantudoo updates itself: **Settings › Check for updates**.
+
+### Windows
+
+Download `Hantudoo_<version>_x64-setup.exe` and run it. Because the installer isn't signed
+with a paid certificate, Windows may say it protected your PC: click **More info**, then
+**Run anyway**. Hantudoo then updates itself like on a Mac.
+
+### Linux
+
+Download `Hantudoo_<version>_amd64.AppImage`, make it executable and run it:
+
+```bash
+chmod +x Hantudoo_*_amd64.AppImage && ./Hantudoo_*_amd64.AppImage
+```
+
+or install the `.deb` (`sudo apt install ./Hantudoo_*_amd64.deb`). Only the AppImage updates itself.
+
+The Windows and Linux files appear on a release a few minutes after it's published,
+once the build described under "Releases and updates" has finished.
+
+Your lists are kept in a `.hantudoo` folder in your home folder on every system.
+Shortcuts use **Ctrl** instead of ⌘ on Windows and Linux (Settings › All keys, or Ctrl+K,
+lists them all). The Mac menu bar is only there on a Mac.
 
 ## Develop
 
@@ -68,7 +94,16 @@ To ship a new version:
 2. `npm run release -- "What changed"` — builds and fills `release/v<version>/`.
 3. Commit, push, and create a GitHub release tagged `v<version>`: attach the `.dmg`,
    `Hantudoo.app.tar.gz` and `latest.json` from `release/v<version>/`, and paste
-   `release-notes.md` into the description.
+   `release-notes.md` into the description, then publish it.
+4. Publishing starts `.github/workflows/desktop-builds.yml`, which builds the Windows
+   installer and the Linux files and adds them (and both systems) to the same release and
+   its `latest.json`. It takes about 10 to 15 minutes; watch it under the repository's
+   **Actions** tab.
+
+One-time setup for step 4: in the repository's **Settings › Secrets and variables ›
+Actions**, add a secret named `TAURI_SIGNING_PRIVATE_KEY` containing the contents of
+`~/.tauri/hantudoo.key` (the same key the Mac build signs with). If a build ever needs to
+be re-run, use **Actions › Windows and Linux builds › Run workflow** with the release tag.
 
 The `.dmg` window (background, arrow, first-launch help) is drawn by
 `scripts/dmg/make_background.py` and laid out by `scripts/dmg/settings.py`.

@@ -113,7 +113,8 @@ export function handleKeyDown(e: KeyboardEvent) {
     if (lower === 'f' && !shift) return g(() => act.openFind('list'));
     if (lower === 'z') return g(() => (shift ? act.redo() : act.undo()));
   }
-  if (ctrl && key === 'Tab') {
+  // ⌃Tab on a Mac; Ctrl+Tab elsewhere, where Ctrl is the main modifier.
+  if ((isMac ? ctrl : cmd) && key === 'Tab') {
     stop();
     act.cycleList(shift ? -1 : 1);
     return;
@@ -214,7 +215,8 @@ function rowKeys(e: KeyboardEvent, id: string, ta: HTMLTextAreaElement, m: Mods,
         celebrate(done);
         return;
       }
-      if (ctrl) return act.newChild(id);
+      // New child task: ⌃↩ on a Mac, Alt+Enter elsewhere (Ctrl+Enter means "done" there).
+      if (isMac ? ctrl : alt) return act.newChild(id);
       if (shift) return act.newAbove(id);
       act.newBelow(id, caret === ta.selectionEnd ? caret : (ta.selectionEnd ?? caret));
       return;
