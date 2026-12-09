@@ -9,6 +9,7 @@ import { useApp } from '../store';
 import { EASE } from './flip';
 
 type Rects = Map<string, DOMRect>;
+const GLIDE = '__glide';
 let before: Rects | null = null;
 
 function motion(): number {
@@ -22,6 +23,9 @@ function measure(): Rects {
     const r = el.getBoundingClientRect();
     if (r.bottom > 0 && r.top < vh && r.width > 0) out.set(el.dataset.flip!, r);
   });
+  // Where the highlight is (the row's, or the map's band), so it can travel too.
+  const glide = document.querySelector<HTMLElement>('.content .cursor-glide, .content .map-glide');
+  if (glide && glide.style.opacity !== '0') out.set(GLIDE, glide.getBoundingClientRect());
   return out;
 }
 
@@ -77,6 +81,20 @@ export function useMapMorph(isMap: boolean) {
     view.querySelectorAll<HTMLElement>('.every-col h2, .every-find, .every-empty, .findbar').forEach((el) =>
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.8, delay: duration * 0.2, easing: 'ease-out', fill: 'backwards' }),
     );
+    // The highlight travels with its task: from the row you left to its strip in
+    // the map (or back), instead of appearing in its final place ahead of it.
+    const glide = view.querySelector<HTMLElement>(isMap ? '.map-glide' : '.cursor-glide');
+    const og = old.get(GLIDE);
+    if (glide && og && glide.parentElement && glide.style.opacity !== '0') {
+      const p = glide.parentElement.getBoundingClientRect();
+      glide.animate(
+        [
+          { transform: `translate3d(${og.left - p.left}px, ${og.top - p.top}px, 0)`, width: `${og.width}px`, height: `${og.height}px` },
+          { transform: glide.style.transform, width: glide.style.width, height: glide.style.height },
+        ],
+        { duration, easing: EASE },
+      );
+    }
     if (!moved) view.animate([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration, easing: EASE });
   }, [isMap]);
 }

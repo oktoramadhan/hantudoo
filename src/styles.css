@@ -2,7 +2,9 @@
 
 :root,
 [data-palette='folio'][data-mode='light'] { --bg: #f6f5f2; --panel: #ebeae6; --ink: #2a2930; --accent: #5b45d6; }
-[data-palette='folio'][data-mode='dark'] { --bg: #18191c; --panel: #202125; --ink: #e8e7ec; --accent: #a092f7; }
+[data-palette='folio'][data-mode='dark'] { --bg: #18191c; --panel: #1f2125; --ink: #e2e0dc; --accent: #b5a7f9; }
+/* Folio dark, sampled pixel for pixel from Todool (it sits after the shared
+   defaults below, so these win). */
 [data-palette='warm'][data-mode='light'] { --bg: #f7f1e6; --panel: #eee6d6; --ink: #2e2820; --accent: #d25a22; }
 [data-palette='warm'][data-mode='dark'] { --bg: #1d1914; --panel: #25201a; --ink: #ece3d4; --accent: #f0814a; }
 [data-palette='ink'][data-mode='light'] { --bg: #f3f5fa; --panel: #e7eaf2; --ink: #212738; --accent: #3a56d4; }
@@ -34,11 +36,13 @@
 
   --scale: 1;
   --motion: 1;
+  /* Row metrics, measured from Todool at the same window size. */
+  --lh: 1.4667;
   --pad: 6px;
-  --fold: 18px;
-  --checkw: 20px;
-  --gap: 9px;
-  --indent: 25px;
+  --fold: 15px;
+  --checkw: 22px;
+  --gap: 4.5px;
+  --indent: 21px;
   --sidebar-w: 200px;
   --row-pad: 4px;
 }
@@ -47,6 +51,23 @@
 /* The line under the status bar. */
 :root { --statusline: color-mix(in oklab, var(--ink) 30%, var(--bg)); }
 [data-mode='dark'] { --statusline: #262629; }
+[data-palette='folio'][data-mode='dark'] {
+  --dim: #aaa8a4;
+  --faint: #727274;
+  --line: #2d2e33;
+  --hover: #222327;
+  --current: #28282b;
+  --side-active: #2e3033;
+  --pill: #242527;
+  --check: #aaa8a4;
+  --kbd: #262629;
+  --link: #c4baee;
+  --link-mark: #aaa8a4;
+  --canceled: #aaa8a4;
+  --strip-normal: #727274;
+  --strip-strong: #aaa8a4;
+  --strip-faint: #36383d;
+}
 
 /* ───────────── base ───────────── */
 
@@ -70,9 +91,9 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--pill); pad
 kbd {
   display: inline-block;
   font-family: var(--sans);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1;
-  padding: 4px 6px;
+  padding: 4px 7px;
   margin-right: 6px;
   border-radius: 5px;
   background: var(--kbd);
@@ -117,8 +138,8 @@ kbd {
   pointer-events: none;
 }
 .titlebar.native .title { pointer-events: auto; }
-.app-name { font-size: 14px; color: var(--dim); white-space: pre; }
-.list-name { font-family: var(--serif); font-weight: 700; font-size: 23px; letter-spacing: -0.01em; }
+.app-name { font-size: 13px; color: var(--dim); white-space: pre; }
+.list-name { font-family: var(--serif); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
 .icon-btn {
   position: relative;
   display: grid;
@@ -138,7 +159,7 @@ kbd {
   position: relative;
   width: var(--sidebar-w);
   flex: none;
-  margin: 4px 0 8px;
+  margin: 0 0 3px;
   border-radius: 0 12px 12px 0;
   background: var(--panel);
   overflow: hidden;
@@ -157,41 +178,44 @@ kbd {
 .roll { position: relative; display: inline-block; }
 .roll-now { display: inline-block; }
 .roll-out { position: absolute; right: 0; top: 0; white-space: nowrap; }
-.sidebar-drag { height: 4px; flex: none; }
+.sidebar-drag { height: 1.5px; flex: none; }
 .sidebar h3 {
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 15px;
+  /* Fixed, not "normal": WebKit (the desktop app) and Chromium disagree on the
+     serif's default line height, which moved the headings by a couple of pixels. */
+  line-height: 23px;
   font-weight: 650;
   color: var(--dim);
-  margin: 12px 9px 6px;
+  margin: 0.5px 9px 6.5px;
 }
-.sidebar h3:first-of-type { margin-top: 8px; }
+.sidebar h3:first-of-type { margin-top: 0; }
 .side-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
-  margin-bottom: 2px;
+  min-height: 23px;
+  margin-bottom: 3px;
   padding: 2px 9px;
   border-radius: 8px;
-  font-size: 15.5px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color calc(120ms * var(--motion));
 }
 .side-item:hover { background: var(--hover); }
-.side-item.is-active { background: var(--current); font-weight: 650; }
+.side-item.is-active { background: var(--side-active, var(--current)); font-weight: 650; }
 .side-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.count { margin-left: auto; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 450; }
+.count { margin-left: auto; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; font-weight: 450; }
 .side-new {
   display: flex;
   gap: 8px;
   width: 100%;
-  min-height: 26px;
+  min-height: 23px;
   align-items: center;
   padding: 2px 9px;
   border-radius: 8px;
   color: var(--dim);
-  font-size: 15.5px;
+  font-size: 14px;
 }
 .side-new span { color: var(--faint); }
 .side-new:hover { background: var(--hover); color: var(--ink); }
@@ -250,8 +274,8 @@ kbd {
 .outline {
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 8px 30vh 10px;
-  font-size: calc(16.5px * var(--scale));
+  padding: 2.5px 8px 30vh 10px;
+  font-size: calc(15px * var(--scale));
   animation: calc(220ms * var(--motion)) ease-out both zoom-enter;
   /* Text size, and centering for distraction-free mode, ease into place. */
   transition:
@@ -270,7 +294,7 @@ kbd {
   display: flex;
   align-items: flex-start;
   padding: var(--row-pad) 0 var(--row-pad) calc(var(--pad) + var(--depth) * var(--indent) * var(--scale));
-  line-height: 1.55;
+  line-height: var(--lh);
   border-radius: 8px;
   /* Compact rows and indent depth ease instead of jumping. */
   transition:
@@ -303,8 +327,8 @@ kbd {
   content: '';
   position: absolute;
   left: 0;
-  top: 7px;
-  bottom: 7px;
+  top: 8px;
+  bottom: 8px;
   width: 3px;
   border-radius: 2px;
   background: var(--accent);
@@ -326,7 +350,7 @@ kbd {
 }
 .fold, .check {
   flex: none;
-  height: 1.55em;
+  height: calc(var(--lh) * 1em);
   display: grid;
   place-items: center;
   color: var(--faint);
@@ -335,7 +359,9 @@ kbd {
 .fold:hover { color: var(--ink); }
 .check { width: var(--checkw); margin-right: var(--gap); color: var(--dim); }
 .check:hover { color: var(--ink); }
-.check svg { transition: transform calc(160ms * var(--motion)); }
+.check svg { width: 15.5px; height: 15.5px; transition: transform calc(160ms * var(--motion)); }
+/* A top-level task gets a little room above it, as in Todool. */
+.level-list .row ~ .row.is-top { margin-top: 5px; }
 .check:active svg { transform: scale(0.85); }
 .editor { position: relative; flex: 1; min-width: 0; }
 .mirror, .editor textarea {
@@ -347,7 +373,7 @@ kbd {
   padding: 0;
   margin: 0;
 }
-.mirror { min-height: 1.55em; }
+.mirror { min-height: calc(var(--lh) * 1em); }
 .editor textarea {
   position: absolute;
   inset: 0;
@@ -368,20 +394,20 @@ kbd {
 .progress {
   flex: none;
   min-width: 48px;
-  padding: 0 10px 0 12px;
+  padding: 0 12px 0 12px;
   text-align: right;
   font-size: 0.8em;
-  line-height: calc(1.55em / 0.8);
+  line-height: calc((var(--lh) * 1em) / 0.8);
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
 .level-list .row.is-top,
 .level-outline .row { font-weight: 600; }
 .row.st-done .mirror { color: var(--dim); }
-.row.st-canceled .mirror { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--faint); }
+.row.st-canceled .mirror { color: var(--canceled, var(--faint)); text-decoration: line-through; text-decoration-color: var(--canceled, var(--faint)); }
 .tag { background: var(--pill); border-radius: 6px; box-shadow: 0 0 0 3px var(--pill); color: var(--dim); font-weight: 450; }
-.link-mark, .link-url { color: var(--faint); font-weight: 400; }
-.link-label { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+.link-mark, .link-url { color: var(--link-mark, var(--faint)); font-weight: 400; }
+.link-label { color: var(--link, var(--accent)); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--link, var(--accent)) 60%, transparent); text-underline-offset: 3px; }
 .row.st-done .link-label { color: inherit; }
 
 /* Tasks above a framed one: small headings you click to step back out. */
@@ -408,25 +434,27 @@ kbd {
 
 /* framed task headline */
 .row.is-headline {
-  font-size: 1.75em;
-  font-weight: 600;
+  /* Todool's framed title: 28.5px medium on a 64px band, a 26px circle. */
+  font-size: 1.9em;
+  font-weight: 500;
   letter-spacing: -0.01em;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  margin-bottom: 4px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+  margin-bottom: 0;
 }
-.row.is-headline .check svg { width: 30px; height: 30px; }
-.row.is-headline .check { width: 34px; }
-.row.is-headline .fold svg { width: 18px; height: 18px; }
+.row.is-headline .check svg { width: 31px; height: 31px; }
+.row.is-headline .check { width: 32px; margin-right: 12px; }
+.row.is-headline .fold { width: 32px; }
+.row.is-headline .fold svg { width: 16px; height: 16px; }
 .row.is-headline .tag { font-weight: 450; }
-.row.is-headline .progress { font-size: 0.48em; line-height: calc(1.55em / 0.48); font-weight: 450; }
+.row.is-headline .progress { font-size: 0.48em; line-height: calc((var(--lh) * 1em) / 0.48); font-weight: 450; }
 
 /* strips: a task drawn as a bar, sized by its text */
 .strip-row {
   --strip-base: var(--fold);
   display: flex;
   align-items: center;
-  height: calc(8px * var(--scale));
+  height: calc(10.5px * var(--scale));
   padding-left: calc(var(--pad) + var(--strip-base) + var(--depth) * 14px * var(--scale));
   border-radius: 4px;
   cursor: pointer;
@@ -434,11 +462,12 @@ kbd {
 .level-outline .strip-row { --strip-base: calc(var(--fold) + var(--checkw) + var(--gap) - 14px * var(--scale)); }
 .level-outline .row + .strip-row { margin-top: 2px; }
 .level-outline .strip-row + .row { margin-top: 10px; }
-.level-frame .strip-row { --strip-base: calc(var(--fold) + var(--checkw) + var(--gap)); }
-.level-frame .row + .strip-row { margin-top: 18px; }
-.level-frame .strip-row + .row { margin-top: 16px; }
-.outline.level-frame { padding-top: 14px; }
-.strip { display: block; height: calc(3.5px * var(--scale)); max-width: 100%; border-radius: 3px; background: var(--strip-normal); transition: background-color calc(120ms * var(--motion)); }
+/* Strips beside a framed task line up under its arrow, as in Todool. */
+.level-frame .strip-row { --strip-base: 17px; }
+.level-frame .row + .strip-row { margin-top: 10px; }
+.level-frame .strip-row + .row { margin-top: 13px; }
+.outline.level-frame { padding-top: 3px; }
+.strip { display: block; height: calc(4px * var(--scale)); max-width: 100%; border-radius: 3px; background: var(--strip-normal); transition: background-color calc(120ms * var(--motion)); }
 .strip.w-strong { background: var(--strip-normal); }
 .strip.w-done { background: var(--strip-strong); }
 .strip.w-canceled { background: var(--strip-faint); }
@@ -596,8 +625,8 @@ kbd {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: 40px;
+  gap: 14px;
+  height: 36px;
   transition:
     height calc(220ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1),
     opacity calc(180ms * var(--motion)),
@@ -605,13 +634,13 @@ kbd {
   margin: 0 5px;
   padding: 0 8px;
   border-bottom: 1.5px solid var(--statusline);
-  font-size: 14px;
+  font-size: 12px;
   color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
 }
 .statusbar.is-hidden { height: 0; opacity: 0; border-bottom-color: transparent; }
-.hints { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 16px; height: 24px; overflow: hidden; }
+.hints { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 14px; height: 24px; overflow: hidden; }
 .hints .hint { height: 24px; }
 .statusbar .spacer { display: none; }
 .hint { display: inline-flex; align-items: center; }
@@ -645,24 +674,26 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow);
-  padding: 26px 30px 22px;
+  /* One inset on every side; every dialog shares it. */
+  padding: 24px;
   animation: calc(200ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1) both rise;
 }
 .modal.wide { width: min(840px, 94vw); }
 .modal h2 {
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
-  margin: 0 0 18px;
-  padding-bottom: 16px;
+  margin: 0 0 8px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
-.settings { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; align-items: center; font-size: 15px; }
+/* Every setting sits on the same 36px line, whatever its control (as in Todool). */
+.settings { display: grid; grid-template-columns: auto 1fr; grid-auto-rows: minmax(36px, auto); gap: 0 24px; align-items: center; font-size: 14px; }
 .settings > span { color: var(--dim); }
 .settings > :not(span) { justify-self: end; }
 .row-of { display: flex; gap: 16px; }
 .segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--hover); border: 1px solid var(--line); }
-.segmented button { padding: 5px 14px; border-radius: 7px; color: var(--dim); font-size: 14.5px; }
+.segmented button { padding: 4px 12px; border-radius: 7px; color: var(--dim); font-size: 13.5px; }
 .segmented button:hover { color: var(--ink); }
 .segmented button.is-on { background: var(--bg); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
 .toggle { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
@@ -691,8 +722,8 @@ kbd {
 .swatch span { width: 8px; height: 8px; border-radius: 50%; }
 .swatch.is-on { outline: 2px solid var(--accent); outline-offset: 2px; }
 .palette-name { min-width: 92px; text-align: right; font-size: 14px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.btn { padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); font-size: 14.5px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.btn { padding: 6px 14px; border-radius: 9px; border: 1px solid var(--line); font-size: 14px; }
 .btn:hover { background: var(--hover); }
 .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .btn.primary:hover { background: color-mix(in oklab, var(--ink) 88%, var(--bg)); }
@@ -830,7 +861,7 @@ body.dragging-rows .editor textarea, body.selecting-rows .editor textarea { user
 
 /* Settings: text size. */
 .stepper { display: inline-flex; align-items: center; padding: 3px; border-radius: 10px; background: var(--hover); border: 1px solid var(--line); }
-.stepper button { padding: 4px 12px; border-radius: 7px; font-size: 14px; color: var(--dim); }
+.stepper button { padding: 4px 12px; border-radius: 7px; font-size: 13.5px; color: var(--dim); }
 .stepper button:hover { background: var(--bg); color: var(--ink); }
 .stepper-value { min-width: 58px; font-variant-numeric: tabular-nums; color: var(--ink) !important; }
 
