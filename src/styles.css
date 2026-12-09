@@ -61,8 +61,6 @@
   --pill: #242527;
   --check: #aaa8a4;
   --kbd: #262629;
-  --link: #c4baee;
-  --link-mark: #aaa8a4;
   --canceled: #aaa8a4;
   --strip-normal: #727274;
   --strip-strong: #aaa8a4;
@@ -406,9 +404,12 @@ kbd {
 .row.st-done .mirror { color: var(--dim); }
 .row.st-canceled .mirror { color: var(--canceled, var(--faint)); text-decoration: line-through; text-decoration-color: var(--canceled, var(--faint)); }
 .tag { background: var(--pill); border-radius: 6px; box-shadow: 0 0 0 3px var(--pill); color: var(--dim); font-weight: 450; }
-.link-mark, .link-url { color: var(--link-mark, var(--faint)); font-weight: 400; }
-.link-label { color: var(--link, var(--accent)); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--link, var(--accent)) 60%, transparent); text-underline-offset: 3px; }
-.row.st-done .link-label { color: inherit; }
+/* Links always read as links: the label in the accent colour, underlined, and the
+   address beside it tinted to match rather than grey. */
+.link-mark { color: var(--dim); font-weight: 400; }
+.link-url { color: color-mix(in oklab, var(--accent) 60%, var(--dim)); font-weight: 400; }
+.link-label { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 55%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.row.st-done .link-label, .row.st-canceled .link-label { color: color-mix(in oklab, var(--accent) 65%, var(--bg)); }
 
 /* Tasks above a framed one: small headings you click to step back out. */
 .trail-row {

@@ -1,6 +1,6 @@
 [package]
 name = "hantudoo"
-version = "1.0.2"
+version = "1.0.3"
 description = "A keyboard-first outliner for your tasks"
 edition = "2021"
 

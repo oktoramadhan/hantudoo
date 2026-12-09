@@ -28,7 +28,7 @@ export const WELCOME = `# ${WELCOME_NAME}
     - [ ] Pinch on the trackpad, or ⌘-scroll, to make the text bigger or smaller
 - [ ] Little things
     - [ ] Words starting with # become tags, like #idea. Click one in the sidebar to filter
-    - [ ] Links work too: [Hantudoo on GitHub](https://github.com/oktoramadhan/hantudoo). ⌘-click to open
+    - [ ] Links work too: [made by Okto](https://okto-life.vercel.app). ⌘-click to open
     - [ ] ⌘F finds tasks in this list; ⇧⌘F searches every list
     - [ ] ⇧⌘D hides everything but your list
     - [ ] Make it yours in Settings (⌘,): light or dark, five colour palettes, two layouts
@@ -51,7 +51,7 @@ export const EXAMPLE = `# Example: Weekend trip
         - [x] Camera
 - [x] Book the train #travel
 - [x] Reserve the guesthouse
-- [ ] Check [the train times](https://example.com/trains)
+- [ ] Check [Hantudoo on GitHub](https://github.com/oktoramadhan/hantudoo)
 - [-] Rent a car (the train is easier)
 - [ ] Before leaving
     - [ ] Water the plants
