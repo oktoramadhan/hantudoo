@@ -247,8 +247,8 @@ kbd {
     padding calc(300ms * var(--motion)) cubic-bezier(0.22, 0.9, 0.25, 1);
 }
 .flip-layer { position: absolute; inset: 0; pointer-events: none; }
-.outline.zoom-out { animation-name: zoom-exit; }
-@keyframes zoom-enter { from { opacity: 0; transform: scale(0.985) translateY(4px); } }
+/* Only a newly opened list fades in; zooming keeps the page and moves its rows. */
+@keyframes zoom-enter { from { opacity: 0; } }
 @keyframes zoom-exit { from { opacity: 0; transform: scale(1.015); } }
 .outline-tail { min-height: 120px; }
 

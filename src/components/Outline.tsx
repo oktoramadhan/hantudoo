@@ -27,7 +27,9 @@ function FindBar() {
 
 /**
  * One highlight for the cursor row that glides to the new row, instead of each
- * row switching its own background on and off.
+ * row switching its own background on and off. When the page itself changes shape
+ * (sidebar, text size, window width) it sticks to its row frame by frame instead
+ * of easing behind it.
  */
 function CursorGlide({
   cursor,
@@ -43,34 +45,95 @@ function CursorGlide({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
+  const last = useRef({ x: 0, y: 0, w: 0, h: 0 });
+  const trackUntil = useRef(0);
+  const raf = useRef(0);
+  const cursorRef = useRef(cursor);
+  cursorRef.current = cursor;
+
+  const rowEl = () => {
+    const parent = ref.current?.parentElement;
+    const id = cursorRef.current;
+    return parent && id ? parent.querySelector<HTMLElement>(`.row[data-row="${id}"]`) : null;
+  };
+  const boxOf = (row: HTMLElement) => ({ x: row.offsetLeft, y: row.offsetTop, w: row.offsetWidth, h: row.offsetHeight });
+  const apply = (b: { x: number; y: number; w: number; h: number }) => {
+    const hl = ref.current!;
+    hl.style.transform = `translate3d(${b.x}px, ${b.y}px, 0)`;
+    hl.style.width = `${b.w}px`;
+    hl.style.height = `${b.h}px`;
+    hl.style.opacity = '1';
+    last.current = b;
+  };
+  /** Pin the highlight to its row, with no easing, now and for the next `ms`. */
+  const track = (ms: number) => {
+    const hl = ref.current;
+    if (!hl) return;
+    trackUntil.current = Math.max(trackUntil.current, performance.now() + ms);
+    hl.classList.add('no-anim');
+    const now = rowEl();
+    if (now) apply(boxOf(now));
+    if (raf.current) return;
+    const tick = () => {
+      const row = rowEl();
+      if (row) apply(boxOf(row));
+      if (performance.now() < trackUntil.current) raf.current = requestAnimationFrame(tick);
+      else {
+        raf.current = 0;
+        hl.classList.remove('no-anim');
+      }
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  const motionMs = (ms: number) =>
+    ms * Math.max(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0, 0.1);
 
   useLayoutEffect(() => {
     const hl = ref.current;
-    const parent = hl?.parentElement;
-    if (!hl || !parent) return;
-    const row = cursor ? parent.querySelector<HTMLElement>(`.row[data-row="${cursor}"]`) : null;
+    if (!hl) return;
+    const row = rowEl();
     if (!row) {
       hl.style.opacity = '0';
       return;
     }
-    const place = () => {
-      hl.style.transform = `translate3d(${row.offsetLeft}px, ${row.offsetTop}px, 0)`;
-      hl.style.width = `${row.offsetWidth}px`;
-      hl.style.height = `${row.offsetHeight}px`;
-      hl.style.opacity = '1';
-    };
     if (!placed.current) {
-      // First placement (new list or zoom level): jump there, don't slide in from the top.
+      // First placement (new list): jump there, don't slide in from the top.
       hl.classList.add('no-anim');
-      place();
+      apply(boxOf(row));
       void hl.offsetHeight;
-      hl.classList.remove('no-anim');
+      if (!raf.current) hl.classList.remove('no-anim');
       placed.current = true;
-    } else place();
-    const ro = new ResizeObserver(place);
+    } else if (!raf.current) apply(boxOf(row));
+    // The row itself changed size (a line wrapped, the window narrowed): follow at once.
+    const ro = new ResizeObserver(() => {
+      const b = boxOf(row);
+      const l = last.current;
+      if (b.w !== l.w || b.h !== l.h || b.x !== l.x) track(80);
+    });
     ro.observe(row);
     return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursor, version]);
+
+  // The page width changed (sidebar sliding, window resize): rows above may re-wrap
+  // and push this one down without it changing size, so track every frame meanwhile.
+  useEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    let width = parent.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      if (parent.offsetWidth === width) return;
+      width = parent.offsetWidth;
+      track(120);
+    });
+    ro.observe(parent);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf.current);
+      raf.current = 0;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const firstFollow = useRef(true);
   useEffect(() => {
@@ -78,28 +141,7 @@ function CursorGlide({
       firstFollow.current = false;
       return;
     }
-    const hl = ref.current;
-    const parent = hl?.parentElement;
-    if (!hl || !parent) return;
-    const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
-    const end = performance.now() + 360 * Math.max(m, 0.1);
-    let raf = 0;
-    hl.classList.add('no-anim');
-    const tick = () => {
-      const row = cursor ? parent.querySelector<HTMLElement>(`.row[data-row="${cursor}"]`) : null;
-      if (row) {
-        hl.style.transform = `translate3d(${row.offsetLeft}px, ${row.offsetTop}px, 0)`;
-        hl.style.width = `${row.offsetWidth}px`;
-        hl.style.height = `${row.offsetHeight}px`;
-      }
-      if (performance.now() < end) raf = requestAnimationFrame(tick);
-      else hl.classList.remove('no-anim');
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      hl.classList.remove('no-anim');
-    };
+    track(motionMs(380));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follow]);
 
@@ -107,11 +149,12 @@ function CursorGlide({
 }
 
 export function Outline() {
-  const ui = useApp((s) => s.ui);
+  const listId = useApp((s) => s.ui.listId);
   return (
     <div className="outline-scroll">
-      {/* A new list or zoom level is a fresh view: it fades in instead of rows sliding. */}
-      <OutlineBody key={`${ui.listId}:${ui.level}:${ui.frameId ?? ''}`} />
+      {/* A new list is a fresh view and fades in. Zooming in or out keeps the view:
+          rows that stay glide to their new places, the rest fade away or unfold. */}
+      <OutlineBody key={listId} />
     </div>
   );
 }
@@ -211,6 +254,7 @@ function OutlineBody() {
   const ui = useApp((s) => s.ui);
   const scale = useApp((s) => s.settings.fontScale);
   const density = useApp((s) => s.settings.density);
+  const chrome = useApp((s) => `${s.settings.showSidebar}:${s.settings.layout}:${s.settings.showStatus}`);
   const bodyRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(
@@ -225,13 +269,13 @@ function OutlineBody() {
   const mouse = useRowMouse();
 
   return (
-    <div ref={bodyRef} className={`outline level-${ui.level} zoom-${ui.zoomDir}`} {...mouse}>
+    <div ref={bodyRef} className={`outline level-${ui.level}`} {...mouse}>
         <div ref={ghostRef} className="flip-layer" aria-hidden />
         <CursorGlide
           cursor={ui.cursor}
           version={rows}
           selecting={selected.size > 0}
-          follow={`${ui.distraction}:${scale}:${density}`}
+          follow={`${ui.distraction}:${scale}:${density}:${chrome}`}
         />
         {ui.level === 'frame' && ui.frameId && <Crumbs frameId={ui.frameId} />}
         {ui.findOpen && <FindBar />}

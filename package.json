@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "release": "node scripts/release.mjs",
-    "release:dmg": "node scripts/release.mjs --dmg-only"
+    "release:dmg": "node scripts/release.mjs --dmg-only",
+    "dev:fresh": "rm -rf .dev-data && HANTUDOO_DATA_DIR=\"$PWD/.dev-data\" tauri dev"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",

@@ -36,3 +36,6 @@ release/
 
 # Python tools for building the .dmg
 .venv-release/
+
+# Throwaway database for `npm run dev:fresh`
+.dev-data/

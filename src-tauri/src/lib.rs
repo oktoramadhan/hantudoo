@@ -35,7 +35,12 @@ struct Snapshot {
     tasks: Vec<TaskRow>,
 }
 
+/// Where lists live: ~/.hantudoo, unless HANTUDOO_DATA_DIR points somewhere else
+/// (used by `npm run dev:fresh` to try the app with an empty, throwaway database).
 fn data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("HANTUDOO_DATA_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
     dirs::home_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(".hantudoo")
