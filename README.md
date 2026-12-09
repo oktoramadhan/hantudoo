@@ -1,3 +1,8 @@
+
+
+https://github.com/user-attachments/assets/7304e6a6-cbd9-4ca0-977c-1bf9af28def2
+
+
 # Hantudoo
 
 A keyboard-first outliner for tasks. A desktop app for macOS, Windows and Linux, built with Tauri 2 + React.
