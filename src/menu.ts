@@ -71,9 +71,9 @@ export async function runMenu(id: string) {
     case 'select_all_rows':
       return act.selectAll();
     case 'find':
-      return act.openFind();
+      return act.openFind('list');
     case 'find_all':
-      return openModal('findAll');
+      return act.openFind('all');
 
     // task: clipboard (from the right-click menu; ⌘C/⌘X/⌘V stay with the system)
     case 'copy_tasks':

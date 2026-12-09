@@ -78,10 +78,14 @@ export interface UI {
   tag: string | null;
   findOpen: boolean;
   find: string;
+  /** Find in the current list (filters its rows) or in every list (a result list). */
+  findScope: 'list' | 'all';
+  /** Highlighted result while finding in every list. */
+  findPick: number;
   distraction: boolean;
   modal: Modal;
   /** The every-list map. `picker` is Go to List (⌘P): full window, back to where you were. */
-  every: { list: number; task: number; query: string; from: Level; picker: boolean };
+  every: { list: number; task: number; query: string; from: Level; picker: boolean; mem?: Record<string, number> };
   /** The list the name window renames; null while it creates a new list. */
   renaming: string | null;
   /** The right-click menu for a list, at a point in the window. */
@@ -123,6 +127,8 @@ const initialUI: UI = {
   tag: null,
   findOpen: false,
   find: '',
+  findScope: 'list',
+  findPick: 0,
   distraction: false,
   modal: null,
   every: { list: 0, task: 0, query: '', from: 'outline', picker: false },
@@ -150,15 +156,91 @@ const set = useApp.setState;
 export const queryOf = (ui: UI): Query => ({
   status: ui.filter,
   tag: ui.tag,
-  find: ui.findOpen ? ui.find : '',
+  find: ui.findOpen && ui.findScope === 'list' ? ui.find : '',
 });
 
+export interface FindHit {
+  id: string;
+  text: string;
+  list: string;
+  listId: string;
+  status: string;
+  /** Levels below the top of its list. */
+  depth: number;
+}
+const MAX_HITS = 200;
+
+/** Tasks in every list whose text contains `query`, in list order. */
+export function findEverywhere(doc: Doc, query: string): FindHit[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const out: FindHit[] = [];
+  const walk = (ids: string[], listId: string, depth: number) => {
+    for (const id of ids) {
+      if (out.length >= MAX_HITS) return;
+      const t = doc.tasks[id];
+      if (!t) continue;
+      if (t.text.toLowerCase().includes(needle))
+        out.push({ id, text: t.text, list: doc.lists[listId].name, listId, status: t.status, depth });
+      walk(t.children, listId, depth + 1);
+    }
+  };
+  // The list you're in comes first, then the rest in sidebar order.
+  const cur = get().ui.listId;
+  const order = [cur, ...doc.listOrder.filter((id) => id !== cur)].filter((id) => doc.lists[id]);
+  for (const listId of order) walk(doc.lists[listId].children, listId, 0);
+  return out;
+}
+
 export function rowsOf(doc: Doc, ui: UI): Row[] {
-  return buildRows(doc, ui.listId, ui.level, ui.frameId, queryOf(ui));
+  return buildRows(doc, ui.listId, ui.level, ui.frameId, queryOf(ui), ui.level === 'outline' ? ui.cursor : null);
 }
 
 function navIds(doc: Doc, ui: UI): string[] {
-  return navRows(rowsOf(doc, ui)).map((r) => r.id);
+  const rows = rowsOf(doc, ui);
+  // In the outline every task can take the cursor, strips too: the one you land on
+  // opens into a full row (Todool does the same).
+  if (ui.level === 'outline') return rows.filter((r) => r.kind !== 'trail').map((r) => r.id);
+  return navRows(rows).map((r) => r.id);
+}
+
+/**
+ * ↑↓ past either end of a framed task moves the frame, like Todool: down to the
+ * next task beside it (or beside its parent), up to the one before it, landing on
+ * that task's last row. Returns false when there's nowhere to go.
+ */
+function stepFrame(doc: Doc, ui: UI, dir: 1 | -1): boolean {
+  if (ui.level !== 'frame' || !ui.frameId || !doc.tasks[ui.frameId]) return false;
+  if (dir === 1) {
+    for (let t: string | null = ui.frameId; t && doc.tasks[t]; t = doc.tasks[t].parent) {
+      const sib = siblingsOf(doc, t);
+      const next = sib[sib.indexOf(t) + 1];
+      if (next) {
+        ui.frameId = next;
+        ui.zoomDir = 'in';
+        focus(ui, next, 0);
+        return true;
+      }
+    }
+    return false;
+  }
+  const sib = siblingsOf(doc, ui.frameId);
+  const prev = sib[sib.indexOf(ui.frameId) - 1];
+  const parent = doc.tasks[ui.frameId].parent;
+  if (prev) {
+    ui.frameId = prev;
+    ui.zoomDir = 'out';
+    const nav = navIds(doc, ui);
+    focus(ui, nav[nav.length - 1] ?? prev, END);
+    return true;
+  }
+  if (parent) {
+    ui.frameId = parent;
+    ui.zoomDir = 'out';
+    focus(ui, parent, END);
+    return true;
+  }
+  return false;
 }
 
 export function selectedIds(doc = get().doc, ui = get().ui): string[] {
@@ -238,7 +320,12 @@ function fixUp(doc: Doc, ui: UI) {
     // Prefer the nearest visible ancestor of a cursor that got hidden.
     const alt = ui.cursor && doc.tasks[ui.cursor] ? ancestors(doc, ui.cursor).find((a) => nav.includes(a)) : undefined;
     const next = alt ?? nav[0] ?? null;
-    if (next !== ui.cursor) focus(ui, next, ui.caret);
+    if (next !== ui.cursor) {
+      // While you're typing in the find bar, the cursor follows the matches but
+      // must not pull the keyboard into a task (your next letters would land there).
+      if (ui.findOpen) ui.cursor = next;
+      else focus(ui, next, ui.caret);
+    }
   }
   if (ui.anchor && !nav.includes(ui.anchor)) ui.anchor = ui.head = null;
   if (ui.head && !nav.includes(ui.head)) ui.anchor = ui.head = null;
@@ -340,6 +427,10 @@ export const act = {
       const nav = navIds(doc, ui);
       if (!nav.length) return;
       const i = ui.cursor ? nav.indexOf(ui.cursor) : -1;
+      if (!extend && i >= 0 && (i + delta < 0 || i + delta >= nav.length) && stepFrame(doc, ui, delta > 0 ? 1 : -1)) {
+        ui.anchor = ui.head = null;
+        return;
+      }
       const j = Math.max(0, Math.min(nav.length - 1, i + delta));
       if (extend) {
         ui.anchor = ui.anchor ?? ui.cursor;
@@ -625,7 +716,7 @@ export const act = {
 
   // zoom
   zoomIn() {
-    if (get().ui.level === 'every') return act.everyOpen();
+    if (get().ui.level === 'every') return act.everyOpen('outline');
     setUI((ui, doc) => {
       ui.zoomDir = 'in';
       ui.anchor = ui.head = null;
@@ -634,8 +725,8 @@ export const act = {
       } else if (ui.cursor && doc.tasks[ui.cursor]) {
         const t = doc.tasks[ui.cursor];
         if (ui.level === 'frame' && ui.cursor === ui.frameId) return;
-        const target = t.children.length ? t.id : (t.parent ?? t.id);
-        if (ui.level === 'frame' && target === ui.frameId) return;
+        // Like Todool: the task you're on becomes the page, children or not.
+        const target = t.id;
         ui.level = 'frame';
         ui.frameId = target;
       }
@@ -655,14 +746,13 @@ export const act = {
           ui.frameId = null;
         }
       } else if (ui.level === 'list') {
+        // The task you were on stays a readable row among the strips.
         ui.level = 'outline';
-        if (ui.cursor && doc.tasks[ui.cursor]) {
-          const top = [ui.cursor, ...ancestors(doc, ui.cursor)].pop()!;
-          ui.cursor = top;
-        }
       } else if (ui.level === 'outline') {
         const lists = everyLists(doc, '');
-        ui.every = { list: Math.max(0, lists.indexOf(ui.listId)), task: 0, query: '', from: 'outline', picker: false };
+        // Land on the task you were on, like Todool.
+        const task = Math.max(0, mapRows(doc, ui.listId).findIndex((r) => r.id === ui.cursor));
+        ui.every = { list: Math.max(0, lists.indexOf(ui.listId)), task, query: '', from: 'outline', picker: false };
         ui.level = 'every';
         return;
       } else return;
@@ -693,9 +783,32 @@ export const act = {
       const lists = everyLists(doc, ui.every.query);
       if (!lists.length) return;
       const list = Math.max(0, Math.min(lists.length - 1, ui.every.list + dx));
-      const count = mapRows(doc, lists[list]).length;
-      const task = dx ? Math.min(ui.every.task, Math.max(0, count - 1)) : Math.max(0, Math.min(count - 1, ui.every.task + dy));
-      ui.every = { ...ui.every, list, task };
+      const rows = mapRows(doc, lists[list]);
+      const count = rows.length;
+      if (!dx) {
+        const task = Math.max(0, Math.min(count - 1, ui.every.task + dy));
+        ui.every = { ...ui.every, task };
+        if (rows[task]) ui.cursor = rows[task].id;
+        return;
+      }
+      if (list === ui.every.list) return;
+      // Each list keeps its own place: back where you left it, or on its last cursor.
+      const mem = { ...(ui.every.mem ?? {}), [lists[ui.every.list]]: ui.every.task };
+      const last = ui.lastCursor[lists[list]];
+      const remembered = mem[lists[list]] ?? rows.findIndex((r) => r.id === last);
+      const task = Math.max(0, Math.min(count - 1, remembered));
+      ui.every = { ...ui.every, list, task, mem };
+      // Like Todool, the list you move to becomes the current one right away
+      // (window title, sidebar), with the cursor on the chosen task.
+      if (ui.listId !== lists[list]) {
+        ui.listId = lists[list];
+        ui.filter = 'all';
+        ui.tag = null;
+        ui.findOpen = false;
+        ui.find = '';
+        if (ui.level === 'every' && ui.every.from === 'frame') ui.every = { ...ui.every, from: 'list' };
+      }
+      ui.cursor = rows[task]?.id ?? null;
     });
   },
   everyQuery(query: string) {
@@ -710,12 +823,13 @@ export const act = {
       ui.every = { ...ui.every, list: listIdx, task: taskIdx };
     });
   },
-  everyOpen() {
+  /** ↩ opens the chosen list; ⌘↓ steps one level in, to its outline (like Todool). */
+  everyOpen(level: 'list' | 'outline' = 'list') {
     const { doc, ui } = get();
     const listId = everyLists(doc, ui.every.query)[ui.every.list];
     if (!listId) return;
     const id = mapRows(doc, listId)[ui.every.task]?.id ?? ui.lastCursor[listId] ?? null;
-    goTo(listId, id);
+    goTo(listId, id, level);
   },
   /** ⌘P: the list map over the whole window, on the current list and task. */
   goToList() {
@@ -756,22 +870,76 @@ export const act = {
       ui.focusTick++;
     });
   },
-  openFind() {
+  /** ⌘F / ⇧⌘F: open the find bar; pressing the same shortcut again closes it. */
+  openFind(scope: 'list' | 'all' = 'list') {
+    const ui0 = get().ui;
+    if (ui0.findOpen && ui0.findScope === scope && ui0.level !== 'every') return act.closeFind();
     setUI((ui) => {
       if (ui.level === 'every') ui.level = 'list';
       ui.findOpen = true;
+      ui.findScope = scope;
+      ui.findPick = 0;
+      if (ui.modal === 'findAll') ui.modal = null;
     });
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-role="find"]')?.select());
+  },
+  toggleFindScope() {
+    setUI((ui) => {
+      ui.findScope = ui.findScope === 'list' ? 'all' : 'list';
+      ui.findPick = 0;
+    });
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-role="find"]')?.focus());
   },
   setFind(find: string) {
     setUI((ui) => {
       ui.find = find;
+      ui.findPick = 0;
     });
+  },
+  /**
+   * ↑↓ while finding in this list: the cursor steps through the matches, but the
+   * keyboard stays in the find bar so you can keep typing.
+   */
+  findStep(dir: 1 | -1) {
+    setUI((ui, doc) => {
+      const nav = navIds(doc, ui);
+      if (!nav.length) return;
+      const i = ui.cursor ? nav.indexOf(ui.cursor) : -1;
+      ui.cursor = nav[i < 0 ? 0 : Math.max(0, Math.min(nav.length - 1, i + dir))];
+      ui.anchor = ui.head = null;
+    });
+    requestAnimationFrame(() =>
+      document.querySelector('.outline .row.is-cursor')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    );
+  },
+  /** ↩ in this-list find: close the bar and carry on typing in the chosen match. */
+  findGo() {
+    act.closeFind();
+  },
+  findMove(dir: number) {
+    setUI((ui, doc) => {
+      const n = findEverywhere(doc, ui.find).length;
+      ui.findPick = n ? Math.max(0, Math.min(n - 1, ui.findPick + dir)) : 0;
+    });
+  },
+  setFindPick(i: number) {
+    setUI((ui) => {
+      ui.findPick = i;
+    });
+  },
+  /** Every-list find: go to the highlighted (or given) result and close the bar. */
+  findOpenHit(id?: string) {
+    const { doc, ui } = get();
+    const hit = id ?? findEverywhere(doc, ui.find)[ui.findPick]?.id;
+    if (!hit) return;
+    act.closeFind();
+    act.openAt(hit);
   },
   closeFind() {
     setUI((ui) => {
       ui.findOpen = false;
       ui.find = '';
+      ui.findPick = 0;
       ui.focusTick++;
     });
   },
@@ -1037,14 +1205,14 @@ function restore(target: Snap, stacks: { past: Snap[]; future: Snap[] }) {
 }
 
 /** Opens a list at the full-list level with `id` as the cursor, unfolding its ancestors. */
-function goTo(listId: string, id: string | null) {
+function goTo(listId: string, id: string | null, level: 'list' | 'outline' = 'list') {
   const s = get();
   let doc = s.doc;
   if (id && doc.tasks[id]) {
     const folded = ancestors(doc, id).filter((a) => doc.tasks[a].folded);
     if (folded.length) doc = produce(doc, (d) => folded.forEach((a) => void (d.tasks[a].folded = false)));
   }
-  const ui: UI = { ...s.ui, listId, level: 'list', frameId: null, zoomDir: 'in', filter: 'all', tag: null, anchor: null, head: null };
+  const ui: UI = { ...s.ui, listId, level, frameId: null, zoomDir: 'in', filter: 'all', tag: null, anchor: null, head: null };
   if (listId !== s.ui.listId) {
     ui.findOpen = false;
     ui.find = '';

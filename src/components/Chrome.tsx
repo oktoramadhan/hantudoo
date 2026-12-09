@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { allStats, listStats, listTags } from '../model/doc';
-import type { Filter } from '../model/types';
+import { allStats, listStats, listTags, siblingsOf } from '../model/doc';
+import type { Doc, Filter } from '../model/types';
 import { isTauri } from '../lib/platform';
 import { act, useApp } from '../store';
 import { runMenu } from '../menu';
 import { checkForUpdate, useUpdate } from '../lib/updater';
 import { Gear } from './Icons';
+import { Rolling } from './Rolling';
 
 const FILTERS: [Filter, string][] = [
   ['all', 'All'],
@@ -75,7 +76,7 @@ function SideItem({
       role="button"
     >
       <span className="side-label">{label}</span>
-      {count !== undefined && <span className="count">{count}</span>}
+      {count !== undefined && <Rolling className="count" text={String(count)} />}
     </div>
   );
 }
@@ -208,32 +209,31 @@ export function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd>{children}</kbd>;
 }
 
+/**
+ * In a list or a framed task the hints follow the task you're on: "reopen" for a
+ * finished one, indent only when there's a task above to tuck under, outdent only
+ * when it has a parent, fold only when it has children.
+ */
+function taskHints(doc: Doc, ui: { cursor: string | null; level: string; frameId: string | null }): [string, string][] {
+  const t = ui.cursor ? doc.tasks[ui.cursor] : undefined;
+  if (!t) return [['↩', 'new task'], ['⌘↑', 'out'], ['⌘F', 'find']];
+  const isFrame = ui.level === 'frame' && t.id === ui.frameId;
+  const sibs = siblingsOf(doc, t.id);
+  const out: [string, string][] = [['↩', 'new task'], ['⌘↩', t.status === 'open' ? 'done' : 'reopen']];
+  if (sibs.indexOf(t.id) > 0) out.push(['Tab', 'indent']);
+  if (t.parent) out.push(['⇧Tab', 'outdent']);
+  if (t.children.length) out.push(['⌘.', 'fold']);
+  if (!isFrame) out.push(['⌘↓', 'frame']);
+  out.push(['⌘↑', 'out'], ['⇧↑↓', 'select'], ['⌘F', 'find']);
+  return out;
+}
+
 const HINTS: Record<string, [string, string][]> = {
-  list: [
-    ['↩', 'new task'],
-    ['⌘↩', 'done'],
-    ['Tab', 'indent'],
-    ['⇧Tab', 'outdent'],
-    ['⌘↓', 'frame'],
-    ['⌘↑', 'out'],
-    ['⇧↑↓', 'select'],
-    ['⌘F', 'find'],
-  ],
-  frame: [
-    ['↩', 'new task'],
-    ['⌘↩', 'done'],
-    ['Tab', 'indent'],
-    ['⇧Tab', 'outdent'],
-    ['⌘↓', 'frame'],
-    ['⌘↑', 'out'],
-    ['⇧↑↓', 'select'],
-    ['⌘F', 'find'],
-  ],
   outline: [
     ['↩', 'new task'],
     ['⌘↩', 'done'],
     ['Tab', 'indent'],
-    ['⌘.', 'fold'],
+    ['⇧Tab', 'outdent'],
     ['⌘↓', 'list'],
     ['⌘↑', 'every list'],
     ['⇧↑↓', 'select'],
@@ -247,10 +247,32 @@ const HINTS: Record<string, [string, string][]> = {
   ],
 };
 
+/** While the find bar is open. */
+const FIND_HINTS: Record<'list' | 'all', [string, string][]> = {
+  list: [
+    ['↩', 'go to it'],
+    ['↑↓', 'matches'],
+    ['Esc', 'back'],
+  ],
+  all: [
+    ['↩', 'go to it'],
+    ['↑↓', 'matches'],
+    ['Esc', 'back'],
+  ],
+};
+const FIND_ACTIONS: Record<string, () => void> = {
+  'first match': () => act.toEdge(false),
+  'go to it': () => (useApp.getState().ui.findScope === 'all' ? act.findOpenHit() : act.findGo()),
+  'every list': () => act.toggleFindScope(),
+  'this list': () => act.toggleFindScope(),
+  back: () => act.closeFind(),
+};
+
 /** Status-bar hints double as buttons for mouse users. */
 const HINT_ACTIONS: Record<string, () => void> = {
   'new task': () => void runMenu('new_task'),
   done: () => void runMenu('done'),
+  reopen: () => void runMenu('done'),
   indent: () => void runMenu('indent'),
   outdent: () => void runMenu('outdent'),
   fold: () => void runMenu('fold'),
@@ -258,7 +280,7 @@ const HINT_ACTIONS: Record<string, () => void> = {
   list: () => act.zoomIn(),
   out: () => act.zoomOut(),
   'every list': () => act.zoomOut(),
-  find: () => act.openFind(),
+  find: () => act.openFind('list'),
   open: () => act.everyOpen(),
   back: () => act.everyBack(),
 };
@@ -283,14 +305,22 @@ function UpdatePill() {
 
 export function StatusBar({ hidden }: { hidden: boolean }) {
   const level = useApp((s) => s.ui.level);
+  const cursor = useApp((s) => s.ui.cursor);
+  const frameId = useApp((s) => s.ui.frameId);
+  const finding = useApp((s) => (s.ui.findOpen && s.ui.level !== 'every' ? s.ui.findScope : null));
   const doc = useApp((s) => s.doc);
   const listId = useApp((s) => s.ui.listId);
   const st = useMemo(() => listStats(doc, listId), [doc, listId]);
   return (
     <footer className={`statusbar${hidden ? ' is-hidden' : ''}`} aria-hidden={hidden} inert={hidden}>
       <div className="hints">
-        {HINTS[level].map(([k, label]) => {
-          const run = HINT_ACTIONS[label];
+        {(finding
+          ? FIND_HINTS[finding]
+          : level === 'list' || level === 'frame'
+            ? taskHints(doc, { cursor, level, frameId })
+            : HINTS[level]
+        ).map(([k, label]) => {
+          const run = (finding ? FIND_ACTIONS : HINT_ACTIONS)[label];
           return run ? (
             <button key={k + label} className="hint as-button" onMouseDown={(e) => e.preventDefault()} onClick={run}>
               <Kbd>{k}</Kbd>

@@ -1,26 +1,85 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFlip } from '../lib/flip';
 import { isMac } from '../lib/platform';
-import { ancestors } from '../model/doc';
-import { act, rowsOf, selectedIds, useApp } from '../store';
-import { Row, Strip } from './Row';
+import { act, findEverywhere, rowsOf, selectedIds, useApp } from '../store';
+import { Row, Strip, Trail } from './Row';
+
+/** Two stacked pages: lit when the bar searches every list. */
+function EveryIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden>
+      <rect x="4.5" y="4.5" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M2.5 10V4.1c0-.9.7-1.6 1.6-1.6H10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M6.8 7.6h4.4M6.8 9.8h3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function FindBar() {
   const find = useApp((s) => s.ui.find);
-  const name = useApp((s) => s.doc.lists[s.ui.listId]?.name ?? '');
+  const scope = useApp((s) => s.ui.findScope);
+  const doc = useApp((s) => s.doc);
+  const listId = useApp((s) => s.ui.listId);
+  const count = useMemo(() => {
+    if (!find.trim()) return '';
+    const hits = findEverywhere(doc, find);
+    if (scope === 'all') {
+      const lists = new Set(hits.map((h) => h.listId)).size;
+      return `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} in ${lists} ${lists === 1 ? 'list' : 'lists'}`;
+    }
+    const n = hits.filter((h) => h.listId === listId).length;
+    return `${n} ${n === 1 ? 'match' : 'matches'}`;
+  }, [doc, find, scope, listId]);
   return (
     <div className="findbar">
       <input
         data-role="find"
         autoFocus
         value={find}
-        placeholder={`Find in ${name}`}
+        placeholder={scope === 'all' ? 'Type to find in every list' : 'Type to find in this list'}
         onChange={(e) => act.setFind(e.target.value)}
         spellCheck={false}
       />
-      <button className="ghost-btn" onClick={() => act.closeFind()}>
-        Esc
+      {count && <span className="find-count">{count}</span>}
+      <button
+        className={`find-scope${scope === 'all' ? ' is-on' : ''}`}
+        title={scope === 'all' ? 'Finding in every list. Click (or Tab) for this list only' : 'Finding in this list. Click (or Tab) for every list'}
+        aria-pressed={scope === 'all'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => act.toggleFindScope()}
+      >
+        <EveryIcon />
       </button>
+    </div>
+  );
+}
+
+/** Results of finding in every list, grouped by list; ↑↓ move, ↩ or a click goes there. */
+function FindHits() {
+  const doc = useApp((s) => s.doc);
+  const find = useApp((s) => s.ui.find);
+  const pick = useApp((s) => s.ui.findPick);
+  const hits = useMemo(() => findEverywhere(doc, find), [doc, find]);
+  useEffect(() => {
+    document.querySelector('.find-hits .is-on')?.scrollIntoView({ block: 'nearest' });
+  }, [pick]);
+  if (!hits.length) return <p className="find-none">No task matches.</p>;
+  return (
+    <div className="find-hits">
+      {hits.map((h, n) => (
+        <Fragment key={h.id}>
+          {(n === 0 || hits[n - 1].listId !== h.listId) && <h3 className="find-group">{h.list}</h3>}
+          <button
+            className={`find-hit${n === pick ? ' is-on' : ''} st-${h.status}`}
+            style={{ '--depth': h.depth } as React.CSSProperties}
+            onMouseDown={(e) => e.preventDefault()}
+            onMouseMove={() => n !== pick && act.setFindPick(n)}
+            onClick={() => act.findOpenHit(h.id)}
+          >
+            {h.text || 'Untitled task'}
+          </button>
+        </Fragment>
+      ))}
     </div>
   );
 }
@@ -159,29 +218,6 @@ export function Outline() {
   );
 }
 
-/** In a framed task: the path back out, one click per level. */
-function Crumbs({ frameId }: { frameId: string }) {
-  const doc = useApp((s) => s.doc);
-  const listName = useApp((s) => s.doc.lists[s.ui.listId]?.name ?? '');
-  if (!doc.tasks[frameId]) return null;
-  const path = ancestors(doc, frameId).reverse();
-  return (
-    <nav className="crumbs" aria-label="Zoom out to">
-      <button onMouseDown={(e) => e.preventDefault()} onClick={() => act.frameAt(null)}>
-        {listName}
-      </button>
-      {path.map((id) => (
-        <span key={id}>
-          <span className="crumb-sep">›</span>
-          <button onMouseDown={(e) => e.preventDefault()} onClick={() => act.frameAt(id)}>
-            {doc.tasks[id].text || 'Untitled'}
-          </button>
-        </span>
-      ))}
-    </nav>
-  );
-}
-
 const rowAt = (x: number, y: number) =>
   document.elementFromPoint(x, y)?.closest<HTMLElement>('.outline .row[data-row]')?.dataset.row ?? null;
 
@@ -260,12 +296,19 @@ function OutlineBody() {
   const rows = useMemo(
     () => rowsOf(doc, ui),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, ui.listId, ui.level, ui.frameId, ui.filter, ui.tag, ui.find, ui.findOpen],
+    [doc, ui.listId, ui.level, ui.frameId, ui.filter, ui.tag, ui.find, ui.findOpen, ui.findScope, ui.level === 'outline' ? ui.cursor : null],
   );
   const selected = useMemo(() => new Set(selectedIds(doc, ui)), [doc, ui.anchor, ui.head, rows]);
+  const hitsMode = ui.findOpen && ui.findScope === 'all' && ui.find.trim() !== '';
   const filtered = ui.filter !== 'all' || ui.tag || (ui.findOpen && ui.find);
   const list = doc.lists[ui.listId];
   useFlip(bodyRef, ghostRef, rows, `${scale}:${density}`);
+  // A framed task starts at the top of the page, with the strips above it in view.
+  useLayoutEffect(() => {
+    if (ui.level !== 'frame') return;
+    const scroller = bodyRef.current?.closest('.outline-scroll');
+    if (scroller && scroller.scrollTop > 0) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [ui.level, ui.frameId]);
   const mouse = useRowMouse();
 
   return (
@@ -277,8 +320,8 @@ function OutlineBody() {
           selecting={selected.size > 0}
           follow={`${ui.distraction}:${scale}:${density}:${chrome}`}
         />
-        {ui.level === 'frame' && ui.frameId && <Crumbs frameId={ui.frameId} />}
         {ui.findOpen && <FindBar />}
+        {hitsMode && <FindHits />}
         {(ui.filter !== 'all' || ui.tag) && (
           <div className="filter-note">
             {ui.filter !== 'all' && <span>{ui.filter}</span>}
@@ -288,13 +331,15 @@ function OutlineBody() {
             </button>
           </div>
         )}
-        {rows.length === 0 && (
+        {!hitsMode && rows.length === 0 && (
           <button className="empty" onClick={() => act.enterEmpty()}>
             {filtered ? 'Nothing matches.' : list?.children.length ? 'Nothing here.' : 'Press ↩ to add a task.'}
           </button>
         )}
-        {rows.map((r) =>
-          r.kind === 'strip' ? (
+        {!hitsMode && rows.map((r) =>
+          r.kind === 'trail' ? (
+            <Trail key={r.id} id={r.id} depth={r.depth} />
+          ) : r.kind === 'strip' ? (
             <Strip key={r.id} id={r.id} depth={r.depth} onPick={() => act.openAt(r.id)} />
           ) : (
             <Row key={r.id} row={r} selected={selected.has(r.id)} />

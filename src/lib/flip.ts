@@ -16,6 +16,39 @@ interface Box {
 export const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 export const MOVE_MS = 260;
 
+/** Puts a node React has let go of back on screen, inert, where it last was. */
+function ghost(o: Box, layer: HTMLElement): HTMLElement {
+  const g = o.el;
+  g.removeAttribute('data-flip');
+  g.removeAttribute('data-row');
+  g.classList.remove('is-cursor', 'is-selected');
+  g.querySelectorAll('[data-id],[data-check]').forEach((c) => {
+    c.removeAttribute('data-id');
+    c.removeAttribute('data-check');
+  });
+  g.inert = true;
+  g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, {
+    position: 'absolute',
+    top: `${o.top}px`,
+    left: `${o.left}px`,
+    width: `${o.width}px`,
+    height: `${o.height}px`,
+    margin: '0',
+  });
+  layer.appendChild(g);
+  return g;
+}
+
+/** Plays a ghost's way out, then removes it, even if the animation is cut short. */
+function fadeAway(g: HTMLElement, frames: Keyframe[], duration: number) {
+  const done = () => g.remove();
+  const a = g.animate(frames, { duration, easing: EASE, fill: 'forwards' });
+  a.onfinish = done;
+  a.oncancel = done;
+  setTimeout(done, duration + 200);
+}
+
 function motion(): number {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion')) || 0;
 }
@@ -67,6 +100,7 @@ export function useFlip(
     if (!old || m === 0) return;
 
     const duration = MOVE_MS * m;
+    const layer = ghosts.current;
     for (const [id, n] of next) {
       const o = old.get(id);
       if (!o) {
@@ -82,40 +116,33 @@ export function useFlip(
       }
       const dx = o.left - n.left;
       const dy = o.top - n.top;
+      if (o.el !== n.el && !o.el.isConnected && layer) {
+        // The same task drawn a new way (a strip becoming a row, or back): the old
+        // shape fades out as it travels, the new one grows out of it in place.
+        fadeAway(
+          ghost(o, layer),
+          [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate(${-dx}px, ${-dy}px)` }],
+          duration * 0.8,
+        );
+        n.el.animate(
+          [
+            { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0.82)`, transformOrigin: 'left center' },
+            { opacity: 1, transform: 'none', transformOrigin: 'left center' },
+          ],
+          { duration: duration * 1.15, easing: EASE },
+        );
+        continue;
+      }
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
         n.el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration, easing: EASE });
       }
     }
 
-    const layer = ghosts.current;
     if (!layer) return;
     for (const [id, o] of old) {
       if (next.has(id) || o.el.isConnected) continue;
       // React has let go of this node; show it once more where it was and fade it out.
-      const g = o.el;
-      g.removeAttribute('data-flip');
-      g.removeAttribute('data-row');
-      g.classList.remove('is-cursor', 'is-selected');
-      g.querySelectorAll('[data-id],[data-check]').forEach((c) => {
-        c.removeAttribute('data-id');
-        c.removeAttribute('data-check');
-      });
-      g.inert = true;
-      g.setAttribute('aria-hidden', 'true');
-      Object.assign(g.style, {
-        position: 'absolute',
-        top: `${o.top}px`,
-        left: `${o.left}px`,
-        width: `${o.width}px`,
-        height: `${o.height}px`,
-        margin: '0',
-      });
-      layer.appendChild(g);
-      g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-8px) scale(0.98)' }], {
-        duration: duration * 0.9,
-        easing: EASE,
-        fill: 'forwards',
-      }).onfinish = () => g.remove();
+      fadeAway(ghost(o, layer), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-8px) scale(0.98)' }], duration * 0.9);
     }
   }, [version, quietKey]);
 

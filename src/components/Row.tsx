@@ -8,6 +8,14 @@ import { openUrl, isMac } from '../lib/platform';
 import { act, useApp } from '../store';
 import { Check, Chevron } from './Icons';
 import { RichText, tokenAt } from './RichText';
+import { Rolling } from './Rolling';
+
+/**
+ * The last focus request any row carried out. Each request (focusTick) is applied
+ * once: a row that appears later, with the cursor but no new request, doesn't
+ * grab the keyboard (it would steal it from the find bar, say).
+ */
+let appliedTick = -1;
 
 interface Props {
   row: RowT;
@@ -73,8 +81,9 @@ export const Row = memo(function Row({ row, selected }: Props) {
   // Programmatic focus: whenever the app moves the cursor here, take focus and place the caret.
   useLayoutEffect(() => {
     const ta = taRef.current;
-    if (!ta || !isCursor || modalOpen || tick === applied.current) return;
+    if (!ta || !isCursor || modalOpen || tick === applied.current || tick === appliedTick) return;
     applied.current = tick;
+    appliedTick = tick;
     const { ui, settings } = useApp.getState();
     if (document.activeElement !== ta) {
       programmatic.current = true;
@@ -164,7 +173,7 @@ export const Row = memo(function Row({ row, selected }: Props) {
           onChange={onChange}
           onFocus={() => {
             if (programmatic.current) return;
-            applied.current = useApp.getState().ui.focusTick;
+            applied.current = appliedTick = useApp.getState().ui.focusTick;
             act.focusFromClick(id);
           }}
           onMouseDown={(e) => {
@@ -175,7 +184,7 @@ export const Row = memo(function Row({ row, selected }: Props) {
         />
       </div>
       <span className="progress" data-shown={progress !== ''}>
-        {progress}
+        <Rolling text={progress} />
       </span>
     </div>
   );
@@ -209,6 +218,35 @@ export function Strip({
       title={task.text}
     >
       <span className={`strip w-${weight}`} style={{ width: `calc(${w}px * var(--scale))` }} />
+    </div>
+  );
+}
+
+/** A task above the framed one: a small heading that steps back out to it when clicked. */
+export function Trail({ id, depth }: { id: string; depth: number }) {
+  const task = useApp((s) => s.doc.tasks[id]);
+  const progress = useApp((s) => {
+    const p = childProgress(s.doc, id);
+    return p.total ? `${p.done}/${p.total}` : '';
+  });
+  if (!task) return null;
+  return (
+    <div
+      className={`trail-row st-${task.status}`}
+      data-flip={id}
+      style={{ '--depth': depth } as React.CSSProperties}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => act.frameAt(id)}
+      title="Zoom out to this task"
+    >
+      <span className="trail-fold">
+        <Chevron open />
+      </span>
+      <span className="trail-check">
+        <Check status={task.status} />
+      </span>
+      <span className="trail-text">{task.text || 'Untitled'}</span>
+      <span className="trail-count">{progress}</span>
     </div>
   );
 }

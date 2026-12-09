@@ -11,6 +11,7 @@ import { attachTextZoom } from './lib/zoomGesture';
 import { checkQuietlySoon } from './lib/updater';
 import { EASE, MOVE_MS } from './lib/flip';
 import { act, init, useApp } from './store';
+import { useMapMorph } from './lib/morph';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const subscribeDark = (cb: () => void) => {
@@ -96,11 +97,13 @@ export default function App() {
     lastTop.current = top;
   }, [loaded, layout, distraction, goTo]);
 
+  useMapMorph(level === 'every');
+
   if (!loaded) return <div className="app" />;
 
   // Hidden panels stay mounted so they can slide away instead of vanishing.
-  const sidebarHidden = layout !== 'zoom' || !showSidebar || distraction || goTo;
-  const statusHidden = !showStatus || distraction || goTo;
+  const sidebarHidden = layout !== 'zoom' || !showSidebar || distraction;
+  const statusHidden = !showStatus || distraction;
   return (
     <div id="app-root" className={`app layout-${layout}${distraction ? ' distraction' : ''}${isTauri ? ' native' : ''}`}>
       {layout === 'zoom' ? <TitleBar /> : <TabsBar />}

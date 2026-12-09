@@ -102,7 +102,7 @@ export function handleKeyDown(e: KeyboardEvent) {
     if (lower === 'o' && !shift) return g(() => void importList());
     if (lower === 'e' && shift) return g(() => void exportList());
     if (lower === 'b' && !shift) return g(() => act.setSetting('showSidebar', !get().settings.showSidebar));
-    if (lower === 'f' && shift) return g(() => act.toggleModal('findAll'));
+    if (lower === 'f' && shift) return g(() => act.openFind('all'));
     if (lower === 'd' && shift) return g(() => act.toggleDistraction());
     if (lower === 'l' && shift) return g(() => act.cycleLayout());
     if (shift && e.code === 'Equal') return g(() => act.bumpScale(1));
@@ -110,7 +110,7 @@ export function handleKeyDown(e: KeyboardEvent) {
     if (!shift && e.code === 'Digit0') return g(() => act.resetZoom());
     const digit = /^Digit([1-4])$/.exec(e.code);
     if (digit && !shift) return g(() => act.setFilter((['all', 'open', 'done', 'canceled'] as const)[+digit[1] - 1]));
-    if (lower === 'f' && !shift) return g(() => act.openFind());
+    if (lower === 'f' && !shift) return g(() => act.openFind('list'));
     if (lower === 'z') return g(() => (shift ? act.redo() : act.undo()));
   }
   if (ctrl && key === 'Tab') {
@@ -146,7 +146,8 @@ function everyKeys(e: KeyboardEvent, cmd: boolean, stop: () => void) {
   if (k === 'ArrowRight') return stop(), act.everyMove(1, 0);
   if (k === 'ArrowUp' && !cmd) return stop(), act.everyMove(0, -1);
   if (k === 'ArrowDown' && !cmd) return stop(), act.everyMove(0, 1);
-  if (k === 'Enter' || (cmd && k === 'ArrowDown')) return stop(), act.everyOpen();
+  if (k === 'Enter') return stop(), act.everyOpen('list');
+  if (cmd && k === 'ArrowDown') return stop(), act.everyOpen('outline');
   if (k === 'Escape') {
     stop();
     if (get().ui.every.query) act.everyQuery('');
@@ -156,10 +157,14 @@ function everyKeys(e: KeyboardEvent, cmd: boolean, stop: () => void) {
 
 function findKeys(e: KeyboardEvent, stop: () => void) {
   if (e.key === 'Escape') return stop(), act.closeFind();
-  if (e.key === 'Enter' || e.key === 'ArrowDown') {
+  if (e.key === 'Tab') return stop(), act.toggleFindScope();
+  const all = get().ui.findScope === 'all';
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     stop();
-    act.toEdge(false);
+    const dir = e.key === 'ArrowDown' ? 1 : -1;
+    return all ? act.findMove(dir) : act.findStep(dir);
   }
+  if (e.key === 'Enter') return stop(), all ? act.findOpenHit() : act.findGo();
 }
 
 interface Mods {
