@@ -30,9 +30,22 @@ You only do this once. After that, Hantudoo updates itself: **Settings › Check
 
 ### Windows
 
-Download `Hantudoo_<version>_x64-setup.exe` and run it. Because the installer isn't signed
-with a paid certificate, Windows may say it protected your PC: click **More info**, then
-**Run anyway**. Hantudoo then updates itself like on a Mac.
+**Easiest: one line in PowerShell.** Open PowerShell (press the Windows key, type
+"PowerShell", press Enter), paste this and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/oktoramadhan/hantudoo/main/install.ps1 | iex
+```
+
+It downloads the latest version, installs it for your user (no administrator password) and
+opens it, with no security warning. Run the same line again any time to update or reinstall.
+Your lists are kept.
+
+**Or download the installer.** Get `Hantudoo_<version>_x64-setup.exe` from the release and
+run it. Because it isn't signed with a paid certificate, Windows may say it protected your
+PC: click **More info**, then **Run anyway**.
+
+Hantudoo then updates itself like on a Mac.
 
 ### Linux
 

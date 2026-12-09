@@ -111,8 +111,14 @@ The first time you open it, macOS may say it can't verify Hantudoo: click **Done
 then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
 You only do this once.
 
-**Windows:** a few minutes after this release is published, \`Hantudoo_${version}_x64-setup.exe\` appears below.
-Run it; if Windows says it protected your PC, click **More info**, then **Run anyway**.
+**Windows, one line in PowerShell:**
+
+\`\`\`
+irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex
+\`\`\`
+
+Or download \`Hantudoo_${version}_x64-setup.exe\` (added a few minutes after this release is
+published) and run it; if Windows says it protected your PC, click **More info**, then **Run anyway**.
 
 **Linux:** \`Hantudoo_${version}_amd64.AppImage\` (run \`chmod +x\` on it, then open it) or the \`.deb\`, also added a few minutes after publishing.
 
