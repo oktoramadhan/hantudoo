@@ -859,6 +859,38 @@ kbd {
 body.dragging-rows, body.dragging-rows * { cursor: grabbing !important; }
 body.dragging-rows .editor textarea, body.selecting-rows .editor textarea { user-select: none; -webkit-user-select: none; }
 
+/* Dragging lists to reorder (sidebar & tabs). */
+.side-lists { position: relative; }
+.side-lists .side-item { touch-action: pan-x; }
+.tabs .tab { touch-action: pan-y; }
+[data-list-container].is-reordering [data-list]:not(.is-dragging) {
+  transition:
+    transform calc(180ms * var(--motion)) cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color calc(120ms * var(--motion));
+}
+.side-item.is-dragging, .tab.is-dragging {
+  position: relative;
+  z-index: 5;
+  transition: none;
+  will-change: transform;
+}
+.side-item.is-dragging {
+  background: color-mix(in oklab, var(--ink) 11%, var(--panel));
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.28), 0 0 0 1px var(--line);
+}
+.tab.is-dragging {
+  background: color-mix(in oklab, var(--ink) 11%, var(--bg));
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.side-item.is-settling, .tab.is-settling { position: relative; z-index: 4; }
+body.dragging-lists, body.dragging-lists * { cursor: grabbing !important; }
+body.dragging-lists .side-item:not(.is-dragging):not(.is-active):hover,
+body.dragging-lists .tab:not(.is-dragging):not(.is-active):hover { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  [data-list-container].is-reordering [data-list]:not(.is-dragging) { transition: none; }
+}
+
 
 /* Settings: text size. */
 .stepper { display: inline-flex; align-items: center; padding: 3px; border-radius: 10px; background: var(--hover); border: 1px solid var(--line); }
