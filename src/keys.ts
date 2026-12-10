@@ -1,3 +1,4 @@
+import { cancelListDrag, isDraggingList } from './lib/dragLists';
 import { burst, caretLine, shake } from './lib/power';
 import { isMac, openTextFile, saveTextFile } from './lib/platform';
 import { act, END, selectedIds, useApp } from './store';
@@ -57,6 +58,15 @@ export function handleKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     e.stopPropagation();
   };
+
+  // Esc cancels an in-progress list drag without clearing filters or selection.
+  if (isDraggingList()) {
+    if (key === 'Escape') {
+      stop();
+      cancelListDrag();
+    }
+    return;
+  }
 
   // A right-click menu takes the keyboard while open; Esc closes it.
   if (ui.listMenu || ui.taskMenu) {

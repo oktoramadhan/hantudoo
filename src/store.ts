@@ -1028,6 +1028,22 @@ export const act = {
       ui.focusTick++;
     });
   },
+  /** Drag and drop: move a list to a new position in sidebar/tab order. */
+  moveList(id: string, toIndex: number) {
+    commit((d, ui) => {
+      const from = d.listOrder.indexOf(id);
+      if (from < 0) return;
+      const to = Math.max(0, Math.min(d.listOrder.length - 1, toIndex));
+      if (from === to) return;
+      const focusedEveryId = ui.level === 'every' ? everyLists(d, ui.every.query)[ui.every.list] : undefined;
+      d.listOrder.splice(from, 1);
+      d.listOrder.splice(to, 0, id);
+      if (focusedEveryId) {
+        const nextIdx = everyLists(d, ui.every.query).indexOf(focusedEveryId);
+        if (nextIdx >= 0) ui.every = { ...ui.every, list: nextIdx };
+      }
+    });
+  },
   openTaskMenu(id: string, x: number, y: number) {
     setUI((ui, doc) => {
       // Right-clicking outside the selection makes that row the one the menu acts on.
