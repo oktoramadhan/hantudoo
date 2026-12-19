@@ -7,6 +7,38 @@ https://github.com/user-attachments/assets/7304e6a6-cbd9-4ca0-977c-1bf9af28def2
 
 A keyboard-first outliner for tasks. A desktop app for macOS, Windows and Linux, built with Tauri 2 + React.
 
+## A quick tour
+
+**Nested tasks.** Press ↩ for a new task, Tab to tuck it under the one above, ⌘. to fold a branch away.
+Tags (`#travel`), links and counts like `1/3` show inline.
+
+![A list with nested tasks, tags and a link](docs/screenshots/01-list.png)
+
+**Zoom.** ⌘↓ goes in and ⌘↑ steps back out, through three levels.
+
+1. **Framed task.** One task becomes the headline, its subtree sits below, and its siblings shrink to grey strips.
+   ![Framing the task Pack](docs/screenshots/02-frame.png)
+2. **Outline.** The list as an outline: top-level tasks are text, everything under them is a strip.
+   ![A list as an outline](docs/screenshots/03-outline.png)
+3. **Every list.** Each list as a column, a map you don't edit. Type a name to jump to a list.
+   ![Every list as columns of strips](docs/screenshots/04-every-list.png)
+
+**Only the list.** ⇧⌘D hides everything else and keeps the current task in the middle.
+
+![Focus mode: only the list, in a centered column](docs/screenshots/05-focus.png)
+
+**Two layouts.** Sidebar (default) or tabs in the title bar. A layout only changes navigation, not rows, keys or zoom.
+
+![The tabs layout](docs/screenshots/06-tabs.png)
+
+**⌘K shows every key.**
+
+![The keyboard shortcuts sheet](docs/screenshots/07-shortcuts.png)
+
+**Five palettes, light and dark.** Graphite, dark:
+
+![Graphite dark palette](docs/screenshots/08-dark.png)
+
 ## Install
 
 Get the file for your system from the

@@ -1,0 +1,26 @@
+# Rilis proyek kecil
+
+- [x] Pilih proyek yang cukup kecil untuk diselesaikan #proyek
+    - [x] Tulis idenya dalam satu kalimat
+    - [x] Tentukan isi versi pertama, dan apa yang ditunda
+    - [-] Tambah akun dan login (jangan dulu di versi pertama)
+- [ ] Buat versi pertama #proyek
+    - [x] Siapkan proyek dan tampilkan "hello world" di layar
+    - [ ] Buat layar utama berjalan dari awal sampai akhir
+        - [x] Tampilkan daftar
+        - [ ] Tambah tugas
+        - [ ] Tandai tugas selesai
+    - [ ] Simpan datanya supaya besok masih ada
+    - [ ] Perbaiki tiga bug yang paling mengganggu
+- [ ] Coba ke orang lain
+    - [ ] Minta dua teman memakainya tanpa dibantu
+    - [ ] Catat setiap bagian yang membuat mereka ragu
+    - [ ] Perbaiki tiga yang teratas
+- [ ] Rilis ke publik #rilis
+    - [ ] Tulis README singkat: apa ini, cara memasangnya, satu tangkapan layar
+    - [ ] Rekam video demo 30 detik
+    - [ ] Publikasikan: [Hantudoo di GitHub](https://github.com/oktoramadhan/hantudoo) adalah contoh yang bagus untuk dituju
+    - [ ] Kabari lima orang bahwa proyeknya sudah ada
+- [ ] Tengok ke belakang
+    - [ ] Catat apa yang berjalan baik dan apa yang terlalu lama
+    - [ ] Pilih proyek kecil berikutnya

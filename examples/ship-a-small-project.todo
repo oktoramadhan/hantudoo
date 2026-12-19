@@ -1,0 +1,26 @@
+# Ship a small project
+
+- [x] Pick something small enough to finish #project
+    - [x] Write the idea in one sentence
+    - [x] Decide what's in the first version, and what waits
+    - [-] Add accounts and logins (not for version one)
+- [ ] Build the first version #project
+    - [x] Set up the project and get "hello world" on screen
+    - [ ] Make the main screen work from start to finish
+        - [x] Show the list
+        - [ ] Add a task
+        - [ ] Mark a task done
+    - [ ] Save the data so it's still there tomorrow
+    - [ ] Fix the three most annoying bugs
+- [ ] Try it on someone else
+    - [ ] Ask two friends to use it without any help from me
+    - [ ] Write down every place they hesitate
+    - [ ] Fix the top three
+- [ ] Get it out the door #launch
+    - [ ] Write a short README: what it is, how to install it, one screenshot
+    - [ ] Record a 30 second demo video
+    - [ ] Publish it: [Hantudoo on GitHub](https://github.com/oktoramadhan/hantudoo) is a good example of what to aim for
+    - [ ] Tell five people it exists
+- [ ] Look back
+    - [ ] Note what went well and what took too long
+    - [ ] Pick the next small project
