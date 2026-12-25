@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { allStats, listStats, listTags, siblingsOf } from '../model/doc';
 import type { Doc, Filter } from '../model/types';
 import { isMac, isNativeMac, isTauri, keyLabel } from '../lib/platform';
+import { pressList } from '../lib/dragLists';
 import { act, useApp } from '../store';
 import { runMenu } from '../menu';
 import { checkForUpdate, useUpdate } from '../lib/updater';
@@ -58,21 +59,27 @@ function SideItem({
   label,
   count,
   active,
+  listId,
   onClick,
   onDoubleClick,
   onContextMenu,
+  onPointerDown,
 }: {
   label: React.ReactNode;
   count?: number;
   active?: boolean;
+  listId?: string;
   onClick: () => void;
   onDoubleClick?: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void;
 }) {
   return (
     <div
       className={`side-item${active ? ' is-active' : ''}`}
+      data-list={listId}
       onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={onPointerDown}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
@@ -89,9 +96,11 @@ function ListItem({ id, count, active }: { id: string; count: number; active: bo
   const menuOpen = useApp((s) => s.ui.listMenu?.id === id);
   return (
     <SideItem
+      listId={id}
       label={name}
       count={count}
       active={active || menuOpen}
+      onPointerDown={(e) => pressList(e, id, 'y')}
       onClick={() => act.switchList(id)}
       onDoubleClick={() => act.startRename(id)}
       onContextMenu={listContextMenu(id)}
@@ -114,9 +123,11 @@ export function Sidebar({ hidden }: { hidden: boolean }) {
       {/* The strip behind the window buttons still drags the window. */}
       <div className="sidebar-drag" data-tauri-drag-region />
       <h3>Lists</h3>
-      {doc.listOrder.map((id) => (
-        <ListItem key={id} id={id} count={stats[id].open} active={id === listId} />
-      ))}
+      <div className="side-lists" data-list-container>
+        {doc.listOrder.map((id) => (
+          <ListItem key={id} id={id} count={stats[id].open} active={id === listId} />
+        ))}
+      </div>
       <button className="side-new" onMouseDown={(e) => e.preventDefault()} onClick={() => act.newList()}>
         <span>+</span> New list
       </button>
@@ -155,12 +166,14 @@ export function TabsBar() {
           Hantudoo
         </span>
         {!distraction && (
-          <nav className="tabs">
+          <nav className="tabs" data-list-container>
             {doc.listOrder.map((id) => (
               <button
                 key={id}
+                data-list={id}
                 className={`tab${id === listId ? ' is-active' : ''}${menuFor === id ? ' is-menu' : ''}`}
                 onMouseDown={(e) => e.preventDefault()}
+                onPointerDown={(e) => pressList(e, id, 'x')}
                 onClick={() => act.switchList(id)}
                 onDoubleClick={() => act.startRename(id)}
                 onContextMenu={listContextMenu(id)}
